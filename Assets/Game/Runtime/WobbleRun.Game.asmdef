@@ -1,0 +1,14 @@
+{
+    "name": "WobbleRun.Game",
+    "rootNamespace": "WobbleRun",
+    "references": ["WobbleRun.Rules", "Unity.InputSystem", "UnityEngine.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

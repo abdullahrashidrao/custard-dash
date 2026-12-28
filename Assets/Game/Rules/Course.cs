@@ -1,0 +1,366 @@
+using System.Collections.Generic;
+
+namespace WobbleRun.Rules
+{
+    /// <summary>
+    /// Builds a course from a seed, one obstacle at a time.
+    /// Every new obstacle is checked by the robot. If the robot cannot pass it,
+    /// the obstacle is chosen again (still from the same seed), so every course can be finished.
+    /// </summary>
+    public sealed class Course
+    {
+        public const float Dt = 1f / 60f;
+
+        public readonly int seed;
+        public readonly TuningData t;
+        public readonly CharacterStats robotCharacter;
+        public readonly List<Obstacle> obstacles = new List<Obstacle>(512);
+        public readonly List<Cherry> cherries = new List<Cherry>(2048);
+
+        // Stats for tests.
+        public int rerolls;
+        public int skips;
+        public readonly int[] failsByKind = new int[5];
+        public readonly int[] failsByReason = new int[6];
+
+        Rng rng;
+        Robot.State snap;
+        float lastRight;
+        ObstacleKind lastKind;
+        bool hasLast;
+        readonly List<float> pathX = new List<float>(1024);
+        readonly List<float> pathY = new List<float>(1024);
+
+        public float BuiltUntil => lastRight;
+
+        public Course(int seed, TuningData tuning) : this(seed, tuning, CharacterStats.Get(CharacterId.Chicken)) { }
+
+        public Course(int seed, TuningData tuning, CharacterStats robotCharacter)
+        {
+            this.seed = seed;
+            t = tuning;
+            this.robotCharacter = robotCharacter;
+            rng = new Rng(seed);
+            snap = Robot.State.Begin(t, robotCharacter);
+            lastRight = 0f;
+        }
+
+        public void EnsureUntil(float x)
+        {
+            int guard = 0;
+            while (lastRight < x && guard++ < 64) AddNext();
+        }
+
+        void AddNext()
+        {
+            float extraGap = 0f;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                ObstacleKind kind = PickKind(attempt);
+                float left = PlaceLeft(kind, extraGap);
+                var o = Obstacle.Make(kind, left, t);
+                if (kind == ObstacleKind.Whisk) o.phase = rng.Range(0f, t.whiskPeriod);
+                if (kind == ObstacleKind.Biscuit && left > 100f && rng.NextFloat() < t.thinBiscuitChance) o.thin = true;
+
+                var s = snap;
+                pathX.Clear(); pathY.Clear();
+                if (Robot.Pass(ref s, o, t, robotCharacter, pathX, pathY))
+                {
+                    obstacles.Add(o);
+                    PlaceCherries(o);
+                    snap = s;
+                    lastRight = o.Right;
+                    lastKind = kind;
+                    hasLast = true;
+                    return;
+                }
+                failsByKind[(int)kind]++;
+                failsByReason[(int)s.fail]++;
+                rerolls++;
+                extraGap += 0.4f;
+            }
+
+            // Nothing fitted: leave an empty stretch of three seconds.
+            skips++;
+            // The robot state stays where it was: the next obstacle is played from there, as in a replay.
+            lastRight += 3f * t.SpeedAt(lastRight);
+            hasLast = false;
+        }
+
+        ObstacleKind PickKind(int attempt)
+        {
+            if (obstacles.Count == 0 && attempt == 0) return ObstacleKind.Biscuit; // the lesson: go under
+            float d = lastRight;
+            int n = d < 100f ? 2 : (d < 300f ? 4 : 5);
+            var k = (ObstacleKind)rng.Range(0, n);
+            if (attempt >= 5) k = ObstacleKind.Strawberry; // easiest choice after many tries
+            return k;
+        }
+
+        float PlaceLeft(ObstacleKind kind, float extraGap)
+        {
+            if (obstacles.Count == 0 && !hasLast && lastRight <= 0f) return t.firstObstacleAt + extraGap * t.startSpeed;
+            float d = lastRight;
+            float k = d / t.gapEndAt;
+            if (k > 1f) k = 1f;
+            float gap = t.gapStart + (t.gapEnd - t.gapStart) * k;
+            if (hasLast)
+            {
+                bool lastUnder = lastKind == ObstacleKind.Biscuit || lastKind == ObstacleKind.Ladle;
+                bool thisUnder = kind == ObstacleKind.Biscuit || kind == ObstacleKind.Ladle;
+                if (lastUnder && thisUnder && gap < t.gapBothUnder) gap = t.gapBothUnder;
+                if ((lastKind == ObstacleKind.Whisk || kind == ObstacleKind.Whisk) && gap < t.gapWhisk) gap = t.gapWhisk;
+            }
+            if (Zones.At(d, t) == Zone.Cold) gap /= t.coldGap;
+            gap += extraGap;
+            return lastRight + gap * t.SpeedAt(d);
+        }
+
+        void PlaceCherries(in Obstacle o)
+        {
+            float r = t.hitRadius;
+            float from = o.Left - r - 3f;
+            float to = o.Right + r + 1.5f;
+            const float step = 2.5f;
+            int j = 0;
+            for (float cx = from; cx <= to; cx += step)
+            {
+                while (j < pathX.Count - 1 && pathX[j + 1] < cx) j++;
+                if (j >= pathX.Count) break;
+                if (pathX[j] > cx) continue;
+                cherries.Add(new Cherry { x = cx, y = pathY[j] });
+            }
+        }
+    }
+
+    /// <summary>
+    /// A robot player. It sees only the next obstacle, uses the same movement rules as the player,
+    /// and keeps a little space and time to spare.
+    /// </summary>
+    public static class Robot
+    {
+        public struct State
+        {
+            public Runner r;
+            public float x, time;
+            public bool down;
+            public bool breathing;
+            public Fail fail; // why Pass failed, for tests and tuning
+
+            public static State Begin(TuningData t, CharacterStats c)
+            {
+                var p = MoveParams.From(t, c, Zone.Warm);
+                return new State { r = Runner.Start(p) };
+            }
+        }
+
+        enum Plan { Top, Deep }
+
+        public enum Fail { None, Stuck, Air, Hit, NoAirAfter, TooLong }
+
+        /// <summary>Plays from the state until she is past the obstacle. False if she would lose.</summary>
+        public static bool Pass(ref State s, in Obstacle o, TuningData t, CharacterStats c, List<float> pathX, List<float> pathY)
+        {
+            float r = t.hitRadius + t.robotSpace;
+            float exitX = o.Right + r;
+            Plan plan = Plan.Top;
+            float deepY = t.deepY;
+            bool planned = false;
+            int maxSteps = 60 * 60;
+            float nextSample = s.x;
+
+            for (int i = 0; i < maxSteps && s.x < exitX; i++)
+            {
+                var p = MoveParams.From(t, c, Zones.At(s.x, t));
+                float speed = t.SpeedAt(s.x);
+                float entryX = o.Left - r;
+                float tEntry = (entryX - s.x) / speed - t.robotTime;
+
+                if (!planned || o.kind == ObstacleKind.Strawberry || o.kind == ObstacleKind.Whisk)
+                {
+                    // Decide (and for some obstacles keep re-deciding until close) how to pass.
+                    if (!planned || tEntry > 0.5f)
+                    {
+                        ChoosePlan(s, o, t, p, speed, r, tEntry, out plan, out deepY);
+                    }
+                    planned = true;
+                }
+
+                bool want = Decide(ref s, plan, deepY, tEntry, (exitX - entryX) / speed, p);
+                var ev = s.r.Step(want, Course.Dt, p);
+                s.down = want;
+                s.x += speed * Course.Dt;
+                s.time += Course.Dt;
+
+                if ((ev & RunnerEvents.Stuck) != 0) { s.fail = Fail.Stuck; return false; }
+                if (s.r.air < t.robotTime) { s.fail = Fail.Air; return false; }
+                if (o.Clearance(s.x, s.r.y, r, s.time, t, 0f) < 0f) { s.fail = Fail.Hit; return false; }
+
+                if (pathX != null && s.x >= nextSample)
+                {
+                    pathX.Add(s.x); pathY.Add(s.r.y);
+                    nextSample = s.x + 0.25f;
+                }
+            }
+            if (s.x < exitX) { s.fail = Fail.TooLong; return false; }
+            // She must still have the air to swim back up after the obstacle.
+            var pe = MoveParams.From(t, c, Zones.At(s.x, t));
+            // The custard may turn cold on the way up, which makes rising slower.
+            for (float ahead = 0f; ahead <= 2.5f; ahead += 0.5f)
+            {
+                var pn = MoveParams.From(t, c, Zones.At(s.x + ahead * t.SpeedAt(s.x), t));
+                if (pn.riseSpeed < pe.riseSpeed) pe.riseSpeed = pn.riseSpeed;
+            }
+            if (s.r.y < pe.surfaceY)
+            {
+                float need = pe.tapLimit + (pe.surfaceY - s.r.y) / pe.riseSpeed + t.robotTime + 0.15f;
+                if (s.r.mode == RunnerMode.Stuck) need += s.r.stuckT;
+                if (s.r.air < need) { s.fail = Fail.NoAirAfter; return false; }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Autopilot for the real game: should the finger be down this step?
+        /// "breathing" carries over between calls.
+        /// </summary>
+        public static bool AutoDown(RunSim run, ref bool down, ref bool breathing)
+        {
+            var t = run.t;
+            float r = t.hitRadius + t.robotSpace;
+            Obstacle o = default; bool has = false;
+            var obs = run.course.obstacles;
+            for (int i = 0; i < obs.Count; i++) if (obs[i].Right + r > run.x) { o = obs[i]; has = true; break; }
+            var s = new State { r = run.runner, x = run.x, time = run.time, down = down, breathing = breathing };
+            var p = run.p;
+            float speed = t.SpeedAt(run.x);
+            bool want;
+            if (!has) want = Decide(ref s, Plan.Top, t.deepY, 99f, 0f, p);
+            else
+            {
+                float entryX = o.Left - r, exitX = o.Right + r;
+                float tEntry = (entryX - run.x) / speed - t.robotTime;
+                ChoosePlan(s, o, t, p, speed, r, tEntry, out var plan, out var deepY);
+                want = Decide(ref s, plan, deepY, tEntry, (exitX - entryX) / speed, p);
+            }
+            down = want;
+            breathing = s.breathing;
+            return want;
+        }
+
+        /// <summary>Stays on top until x.</summary>
+        public static void Cruise(ref State s, float untilX, TuningData t, CharacterStats c)
+        {
+            for (int i = 0; i < 60 * 60 && s.x < untilX; i++)
+            {
+                var p = MoveParams.From(t, c, Zones.At(s.x, t));
+                bool want = Decide(ref s, Plan.Top, t.deepY, 99f, 0f, p);
+                s.r.Step(want, Course.Dt, p);
+                s.down = want;
+                s.x += t.SpeedAt(s.x) * Course.Dt;
+                s.time += Course.Dt;
+            }
+        }
+
+        static void ChoosePlan(in State s, in Obstacle o, TuningData t, in MoveParams p, float speed, float r, float tEntry,
+            out Plan plan, out float deepY)
+        {
+            deepY = t.deepY;
+            switch (o.kind)
+            {
+                case ObstacleKind.Biscuit:
+                    plan = Plan.Deep; deepY = t.biscuitBottom - r; return;
+                case ObstacleKind.Ladle:
+                    plan = Plan.Deep; deepY = t.ladleBottom - r; return;
+                case ObstacleKind.Raisins:
+                    plan = Plan.Top; return;
+                case ObstacleKind.Strawberry:
+                    if (TopReachable(s, p, tEntry)) { plan = Plan.Top; return; }
+                    plan = Plan.Deep; deepY = t.strawberryY - t.strawberryRadius - r; return;
+                default:
+                {
+                    // Whisk: try both heights over the time she is next to it.
+                    bool topOk = TopReachable(s, p, tEntry) && WhiskClear(s, o, t, speed, r, p.topY);
+                    if (topOk) { plan = Plan.Top; return; }
+                    plan = Plan.Deep; deepY = t.deepY;
+                    return;
+                }
+            }
+        }
+
+        static bool WhiskClear(in State s, in Obstacle o, TuningData t, float speed, float r, float y)
+        {
+            float x0 = o.Left - r - t.robotTime * speed;
+            float x1 = o.Right + r + t.robotTime * speed;
+            if (x0 < s.x) x0 = s.x;
+            for (float x = x0; x <= x1; x += speed * Course.Dt)
+            {
+                float time = s.time + (x - s.x) / speed;
+                for (float dtm = -t.robotTime; dtm <= t.robotTime; dtm += t.robotTime)
+                {
+                    if (o.Clearance(x, y, r, time + dtm, t, 0f) < 0f) return false;
+                }
+            }
+            return true;
+        }
+
+        static bool TopReachable(in State s, in MoveParams p, float tEntry)
+        {
+            if (s.r.mode == RunnerMode.Top) return true;
+            float wait = s.r.mode == RunnerMode.Stuck ? s.r.stuckT : 0f;
+            if (!(s.r.pressActive && s.r.touchT >= p.tapLimit)) wait += p.tapLimit;
+            return wait + (p.topY - s.r.y) / p.riseSpeed <= tEntry;
+        }
+
+        static bool Decide(ref State s, Plan plan, float deepY, float tEntry, float passTime, in MoveParams p)
+        {
+            ref Runner r = ref s.r;
+            float dt = Course.Dt;
+            switch (r.mode)
+            {
+                case RunnerMode.Stuck:
+                    return false;
+
+                case RunnerMode.Top:
+                {
+                    s.breathing = false;
+                    if (s.down) return false; // let go first, so the next touch is a new stomp
+                    bool ending = r.hopT > 0f || r.stompT <= dt * 1.5f;
+                    if (!ending) return false;
+                    if (plan == Plan.Top) return true;
+                    // Deep: only stomp again if there is still time to sink after it.
+                    float sinkTime = (p.topY - deepY) / p.sinkSpeed;
+                    return tEntry > p.stompTime + sinkTime + dt * 2f;
+                }
+
+                default: // Under
+                {
+                    if (plan == Plan.Top)
+                    {
+                        if (s.down && !r.pressActive) return false; // old press, let go
+                        return true; // hold to swim up
+                    }
+                    // Deep: never let go of a fresh press, or it would be a tap and she would get stuck.
+                    if (s.down && r.pressActive && r.touchT < p.tapLimit + dt) return true;
+                    // Not enough air to wait down here until past the obstacle: swim up and breathe first.
+                    if (!s.breathing)
+                    {
+                        float resurface = p.tapLimit + (p.surfaceY - p.deepY) / p.riseSpeed;
+                        if (r.air < tEntry + passTime + resurface + 0.2f) s.breathing = true;
+                    }
+                    if (s.breathing)
+                    {
+                        // Air fills as soon as her head is out, so stop there and go back down.
+                        if (r.y >= p.surfaceY && r.air >= p.airMax - 1e-4f) { s.breathing = false; return false; }
+                        if (s.down && !r.pressActive) return false;
+                        return true;
+                    }
+                    // Hover just under the depth she needs, instead of sinking to the bottom.
+                    if (s.down && r.pressActive) return r.y < deepY - 0.15f;
+                    if (r.y < deepY - 0.5f && deepY - 0.5f > p.deepY) return !s.down;
+                    return false;
+                }
+            }
+        }
+    }
+}

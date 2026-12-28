@@ -1,0 +1,382 @@
+using System.Collections.Generic;
+using UnityEngine;
+using WobbleRun.Rules;
+
+namespace WobbleRun
+{
+    /// <summary>Draws the run: chicken, obstacles, cherries, plates, spoon and effects. Everything is pooled.</summary>
+    public class WorldView : MonoBehaviour
+    {
+        class Pool
+        {
+            readonly List<Transform> items = new List<Transform>();
+            readonly System.Func<Transform> make;
+            int used;
+            public Pool(System.Func<Transform> make) { this.make = make; }
+            public void Begin() { used = 0; }
+            public Transform Next()
+            {
+                if (used == items.Count) items.Add(make());
+                var t = items[used++];
+                if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                return t;
+            }
+            public void End() { for (int i = used; i < items.Count; i++) if (items[i].gameObject.activeSelf) items[i].gameObject.SetActive(false); }
+        }
+
+        struct Particle { public Vector2 p, v; public float life, max, size; public Color c; public bool gravity; }
+
+        Tuning tuning;
+        TuningData T => tuning.rules;
+
+        public SpriteRenderer chicken;
+        SpriteRenderer stuckBlock, spoon, spoonShadow;
+        readonly SpriteRenderer[] bubbles = new SpriteRenderer[3];
+        Pool biscuits, ladles, raisins, berries, whisks, cherries;
+        SpriteRenderer[] plates = new SpriteRenderer[6];
+        float[] plateX = new float[6], plateT = new float[6];
+        int nextPlate;
+        Particle[] parts = new Particle[96];
+        SpriteRenderer[] partViews = new SpriteRenderer[96];
+        int nextPart;
+        LineRenderer[] debugLines = new LineRenderer[6];
+        public bool showHitAreas;
+        public Color chickenTint = Color.white;
+
+        float squash; // 1 = just stomped
+        float visualY;
+        float bob;
+        public float hitFlash;
+
+        public void Init(Tuning t)
+        {
+            tuning = t;
+            chicken = Art.NewSprite("Chicken", transform, Art.ChickenStomp, 10);
+            stuckBlock = Art.NewSprite("StuckBlock", transform, Art.HardCustard, 12, new Color(1, 1, 1, 0.92f));
+            stuckBlock.gameObject.SetActive(false);
+            for (int i = 0; i < 3; i++)
+            {
+                bubbles[i] = Art.NewSprite("Air" + i, transform, Art.Bubble, 18);
+                bubbles[i].transform.localScale = Vector3.one * 0.9f;
+            }
+            for (int i = 0; i < plates.Length; i++)
+            {
+                plates[i] = Art.NewSprite("Plate" + i, transform, Art.HardCustard, 8);
+                plates[i].transform.localScale = new Vector3(1f, 0.55f, 1f);
+                plates[i].gameObject.SetActive(false);
+                plateT[i] = 99f;
+            }
+            spoonShadow = Art.NewSprite("SpoonShadow", transform, Art.SoftCircle, 9, new Color(0.29f, 0.14f, 0.07f, 0.35f));
+            spoon = Art.NewSprite("Spoon", transform, Art.Spoon, 20);
+            spoon.transform.rotation = Quaternion.Euler(0, 0, -35f);
+
+            biscuits = new Pool(() =>
+            {
+                var root = new GameObject("Biscuit").transform; root.SetParent(transform, false);
+                var a = Art.NewSprite("A", root, Art.Biscuit, 0); a.transform.localPosition = new Vector3(0, 2f, 0);
+                var b = Art.NewSprite("B", root, Art.Biscuit, 0); b.transform.localPosition = new Vector3(0, 5.9f, 0);
+                var c = Art.NewSprite("Crack", root, Art.Crack, 1); c.transform.localPosition = new Vector3(0, 1.6f, 0); c.transform.localScale = new Vector3(1.2f, 0.85f, 1f);
+                return root;
+            });
+            ladles = new Pool(() => Art.NewSprite("Ladle", transform, Art.Ladle, 0).transform);
+            raisins = new Pool(() => Art.NewSprite("Raisins", transform, Art.Raisins, 0).transform);
+            berries = new Pool(() => Art.NewSprite("Strawberry", transform, Art.Strawberry, 0).transform);
+            whisks = new Pool(() =>
+            {
+                var root = new GameObject("Whisk").transform; root.SetParent(transform, false);
+                var rod = Art.NewSprite("Rod", root, Art.White, -1, Art.Hex(0x9AA7AE)); rod.transform.localPosition = new Vector3(0, 4.5f, 0); rod.transform.localScale = new Vector3(0.14f, 8f, 1f);
+                Art.NewSprite("Head", root, Art.Whisk, 0).transform.localPosition = new Vector3(0, 0.25f, 0);
+                return root;
+            });
+            cherries = new Pool(() => Art.NewSprite("Cherry", transform, Art.Cherry, 5).transform);
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                partViews[i] = Art.NewSprite("P" + i, transform, Art.Drop, 17);
+                partViews[i].gameObject.SetActive(false);
+            }
+            for (int i = 0; i < debugLines.Length; i++)
+            {
+                var go = new GameObject("Hit" + i);
+                go.transform.SetParent(transform, false);
+                var lr = go.AddComponent<LineRenderer>();
+                lr.sharedMaterial = Art.Unlit; lr.sortingOrder = 50; lr.widthMultiplier = 0.04f;
+                lr.startColor = lr.endColor = Color.magenta; lr.loop = true; lr.positionCount = 24;
+                lr.gameObject.SetActive(false);
+                debugLines[i] = lr;
+            }
+        }
+
+        public void ResetView()
+        {
+            for (int i = 0; i < plates.Length; i++) { plates[i].gameObject.SetActive(false); plateT[i] = 99f; }
+            for (int i = 0; i < parts.Length; i++) { parts[i].life = 0f; partViews[i].gameObject.SetActive(false); }
+            squash = 0f;
+            hitFlash = 0f;
+            chicken.transform.rotation = Quaternion.identity;
+            chicken.transform.localScale = Vector3.one;
+            visualY = T.topY;
+        }
+
+        // ---------- effects ----------
+
+        public void Plate(float x)
+        {
+            int i = nextPlate; nextPlate = (nextPlate + 1) % plates.Length;
+            plateX[i] = x; plateT[i] = 0f;
+            plates[i].gameObject.SetActive(true);
+            squash = 1f;
+        }
+
+        public void Splash(float x, float y, int count, float power, Color? color = null, bool small = false)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                int i = nextPart; nextPart = (nextPart + 1) % parts.Length;
+                float ang = Random.Range(25f, 155f) * Mathf.Deg2Rad;
+                float sp = Random.Range(0.5f, 1f) * power;
+                parts[i] = new Particle
+                {
+                    p = new Vector2(x + Random.Range(-0.3f, 0.3f), y),
+                    v = new Vector2(Mathf.Cos(ang) * sp, Mathf.Sin(ang) * sp),
+                    life = 0f, max = Random.Range(0.4f, 0.7f), size = small ? Random.Range(0.6f, 0.9f) : Random.Range(0.9f, 1.5f),
+                    c = color ?? Color.white, gravity = true,
+                };
+            }
+        }
+
+        public void Float(float x, float y, int count, Color c, float rise)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                int i = nextPart; nextPart = (nextPart + 1) % parts.Length;
+                parts[i] = new Particle
+                {
+                    p = new Vector2(x + Random.Range(-0.4f, 0.4f), y + Random.Range(-0.3f, 0.3f)),
+                    v = new Vector2(Random.Range(-0.2f, 0.2f), rise * Random.Range(0.6f, 1.2f)),
+                    life = 0f, max = Random.Range(0.8f, 1.4f), size = Random.Range(0.9f, 1.6f), c = c, gravity = false,
+                };
+            }
+        }
+
+        // ---------- drawing ----------
+
+        public void Draw(RunSim run, float dt, float camLeft, float camRight, CustardView custard)
+        {
+            float x = run.x;
+            var r = run.runner;
+            var p = run.p;
+
+            // Chicken
+            bob += dt * 14f;
+            float y = r.y;
+            if (r.mode == RunnerMode.Top)
+            {
+                if (r.hopT > 0f) y += Mathf.Sin(Mathf.PI * (1f - r.hopT / p.hopTime)) * 0.45f;
+                else y += Mathf.Abs(Mathf.Sin(bob)) * 0.06f + custard.HeightAt(x);
+            }
+            visualY = Mathf.Lerp(visualY, y, 1f - Mathf.Exp(-dt * 30f));
+            chicken.transform.position = new Vector3(x, visualY, 0f);
+            Sprite s;
+            if (r.mode == RunnerMode.Stuck) s = Art.ChickenStuck;
+            else if (r.mode == RunnerMode.Top) s = Art.ChickenStomp;
+            else if (r.rising) s = Art.ChickenRise;
+            else s = Art.ChickenSink;
+            chicken.sprite = s;
+            squash = Mathf.MoveTowards(squash, 0f, dt * 5f);
+            float sq = tuning.stompKick > 0f ? squash : 0f;
+            float stretch = (r.mode == RunnerMode.Under && !r.rising && r.y > p.deepY + 0.1f) ? 0.06f : 0f;
+            chicken.transform.localScale = new Vector3(1f + sq * 0.18f - stretch, 1f - sq * 0.15f + stretch * 1.5f, 1f);
+            chicken.transform.rotation = Quaternion.Euler(0, 0, r.mode == RunnerMode.Under ? (r.rising ? 12f : -10f) : 0f);
+            hitFlash = Mathf.MoveTowards(hitFlash, 0f, dt * 3f);
+            chicken.color = Color.Lerp(chickenTint, Color.red, hitFlash);
+
+            // Stuck block: pale and cracked, the same picture as stomped custard.
+            bool stuck = r.mode == RunnerMode.Stuck;
+            if (stuckBlock.gameObject.activeSelf != stuck) stuckBlock.gameObject.SetActive(stuck);
+            if (stuck)
+            {
+                stuckBlock.transform.position = new Vector3(x, r.y, 0f);
+                float wob = Mathf.Sin(Time.time * 60f) * 0.02f;
+                stuckBlock.transform.localScale = new Vector3(1.15f + wob, 2.9f, 1f);
+            }
+
+            // Air bubbles
+            bool showAir = r.air < p.airMax - 0.01f;
+            float per = p.airMax / 3f;
+            for (int i = 0; i < 3; i++)
+            {
+                bool on = showAir && r.air > per * i;
+                if (on && i == 0 && r.air < T.lowAirWarning) on = Mathf.Repeat(Time.time * 6f, 1f) < 0.6f;
+                if (bubbles[i].gameObject.activeSelf != on) bubbles[i].gameObject.SetActive(on);
+                if (on) bubbles[i].transform.position = new Vector3(x - 1.1f, visualY + 0.7f - i * 0.45f, 0f);
+            }
+
+            // Plates melt away over one stomp.
+            for (int i = 0; i < plates.Length; i++)
+            {
+                if (plateT[i] > T.stompTime) { if (plates[i].gameObject.activeSelf) plates[i].gameObject.SetActive(false); continue; }
+                plateT[i] += dt;
+                float k = 1f - plateT[i] / T.stompTime;
+                plates[i].transform.position = new Vector3(plateX[i], T.surfaceY + custard.HeightAt(plateX[i]) - 0.02f, 0f);
+                plates[i].color = new Color(1, 1, 1, Mathf.Clamp01(k * 1.6f));
+                plates[i].transform.localScale = new Vector3(0.9f + 0.15f * k, 0.55f, 1f);
+            }
+
+            // Obstacles
+            biscuits.Begin(); ladles.Begin(); raisins.Begin(); berries.Begin(); whisks.Begin();
+            var obs = run.course.obstacles;
+            for (int i = 0; i < obs.Count; i++)
+            {
+                var o = obs[i];
+                if (o.Right < camLeft - 2f) continue;
+                if (o.Left > camRight + 2f) break;
+                switch (o.kind)
+                {
+                    case ObstacleKind.Biscuit:
+                    {
+                        if (o.broken) break;
+                        var t = biscuits.Next();
+                        t.position = new Vector3(o.x, T.biscuitBottom, 0f);
+                        var crack = t.GetChild(2).gameObject;
+                        if (crack.activeSelf != o.thin) crack.SetActive(o.thin);
+                        break;
+                    }
+                    case ObstacleKind.Ladle:
+                        ladles.Next().position = new Vector3(o.x, T.ladleBottom + 2.15f, 0f); break;
+                    case ObstacleKind.Raisins:
+                        raisins.Next().position = new Vector3(o.x, T.bowlBottomY + 0.6f, 0f); break;
+                    case ObstacleKind.Strawberry:
+                        var bt = berries.Next();
+                        bt.position = new Vector3(o.x, T.strawberryY + 0.1f, 0f);
+                        bt.rotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 2f + o.x) * 6f);
+                        break;
+                    case ObstacleKind.Whisk:
+                        var wt = whisks.Next();
+                        wt.position = new Vector3(o.x, o.WhiskY(run.time, T), 0f);
+                        wt.rotation = Quaternion.Euler(0, 0, Mathf.Sin(run.time * 9f + o.x) * 8f);
+                        break;
+                }
+            }
+            biscuits.End(); ladles.End(); raisins.End(); berries.End(); whisks.End();
+
+            // Cherries
+            cherries.Begin();
+            var ch = run.course.cherries;
+            for (int i = 0; i < ch.Count; i++)
+            {
+                var c = ch[i];
+                if (c.x < camLeft - 1f) continue;
+                if (c.x > camRight + 1f) break;
+                if (c.taken) continue;
+                var t = cherries.Next();
+                t.position = new Vector3(c.x, c.y + Mathf.Sin(Time.time * 4f + c.x) * 0.07f, 0f);
+            }
+            cherries.End();
+
+            // Spoon: visible at the left edge when close, with a growing shadow.
+            DrawSpoon(run.spoon.distance, x, camLeft);
+
+            // Particles
+            for (int i = 0; i < parts.Length; i++)
+            {
+                ref var q = ref parts[i];
+                var view = partViews[i];
+                if (q.life >= q.max) { if (view.gameObject.activeSelf) view.gameObject.SetActive(false); continue; }
+                q.life += dt;
+                if (q.gravity) q.v.y -= 14f * dt;
+                q.p += q.v * dt;
+                if (!view.gameObject.activeSelf) view.gameObject.SetActive(true);
+                view.transform.position = q.p;
+                float k = 1f - q.life / q.max;
+                view.transform.localScale = Vector3.one * q.size * (0.5f + 0.5f * k);
+                view.color = new Color(q.c.r, q.c.g, q.c.b, Mathf.Clamp01(k * 2f));
+            }
+
+            DrawHitAreas(run);
+        }
+
+        public void DrawSpoon(float distance, float x, float camLeft)
+        {
+            float tipX = x - Mathf.Max(distance, 0f) - 0.6f;
+            spoon.transform.position = new Vector3(tipX + 0.5f, 1.6f, 0f); // bowl edge sits at tipX
+            float near = Mathf.Clamp01(1f - distance / T.spoonStart);
+            spoonShadow.transform.position = new Vector3(tipX + 0.2f, T.surfaceY - 0.1f, 0f);
+            spoonShadow.transform.localScale = new Vector3(1.5f + near * 4f, 0.5f + near * 0.6f, 1f);
+            spoonShadow.color = new Color(0.29f, 0.14f, 0.07f, 0.15f + near * 0.35f);
+        }
+
+        /// <summary>The funny moment after losing. k goes 0 to 1.</summary>
+        public void DrawLoss(EndReason why, float k, float x, float y, float spoonDistance)
+        {
+            var tr = chicken.transform;
+            switch (why)
+            {
+                case EndReason.Air:
+                    chicken.sprite = Art.ChickenRise;
+                    tr.rotation = Quaternion.Euler(0, 0, 180f * Mathf.SmoothStep(0, 1, k));
+                    tr.position = new Vector3(x, Mathf.Lerp(y, T.surfaceY - 0.3f, k), 0f);
+                    break;
+                case EndReason.Hit:
+                    chicken.sprite = Art.ChickenStuck;
+                    tr.rotation = Quaternion.Euler(0, 0, 540f * k);
+                    tr.position = new Vector3(x - 2.5f * k, y + Mathf.Sin(k * Mathf.PI) * 2f, 0f);
+                    break;
+                case EndReason.Spoon:
+                    chicken.sprite = Art.ChickenStuck;
+                    float lift = Mathf.SmoothStep(0, 1, k) * 4f;
+                    tr.position = new Vector3(x, y + lift, 0f);
+                    tr.rotation = Quaternion.Euler(0, 0, -20f * k);
+                    spoon.transform.position = new Vector3(Mathf.Lerp(x - 1f, x + 1.6f, Mathf.Clamp01(k * 3f)), 1.6f + (y - 0.6f) + lift, 0f);
+                    break;
+            }
+        }
+
+        void DrawHitAreas(RunSim run)
+        {
+            int used = 0;
+            if (showHitAreas)
+            {
+                Circle(debugLines[used++], run.x, run.runner.y, T.hitRadius, 0f, 0f);
+                var obs = run.course.obstacles;
+                for (int i = 0; i < obs.Count && used < debugLines.Length; i++)
+                {
+                    var o = obs[i];
+                    if (o.Right < run.x - 4f) continue;
+                    if (o.Left > run.x + 14f) break;
+                    float k = T.hitKindness;
+                    switch (o.kind)
+                    {
+                        case ObstacleKind.Biscuit: Box(debugLines[used++], o.Left + k, o.Right - k, T.biscuitBottom + k, 6f); break;
+                        case ObstacleKind.Ladle: Box(debugLines[used++], o.Left + k, o.Right - k, T.ladleBottom + k, 6f); break;
+                        case ObstacleKind.Raisins: Box(debugLines[used++], o.Left + k, o.Right - k, T.bowlBottomY, T.raisinTop - k); break;
+                        case ObstacleKind.Strawberry: Circle(debugLines[used++], o.x, T.strawberryY, T.strawberryRadius - k, 0f, 0f); break;
+                        case ObstacleKind.Whisk: Circle(debugLines[used++], o.x, o.WhiskY(run.time, T), T.whiskRadius - k, 0f, 0f); break;
+                    }
+                }
+            }
+            for (int i = 0; i < debugLines.Length; i++)
+            {
+                bool on = i < used;
+                if (debugLines[i].gameObject.activeSelf != on) debugLines[i].gameObject.SetActive(on);
+            }
+        }
+
+        static void Circle(LineRenderer lr, float cx, float cy, float rad, float a, float b)
+        {
+            lr.positionCount = 24;
+            for (int i = 0; i < 24; i++)
+            {
+                float t = i / 24f * Mathf.PI * 2f;
+                lr.SetPosition(i, new Vector3(cx + Mathf.Cos(t) * rad, cy + Mathf.Sin(t) * rad, 0f));
+            }
+        }
+
+        static void Box(LineRenderer lr, float x0, float x1, float y0, float y1)
+        {
+            lr.positionCount = 4;
+            lr.SetPosition(0, new Vector3(x0, y0)); lr.SetPosition(1, new Vector3(x1, y0));
+            lr.SetPosition(2, new Vector3(x1, y1)); lr.SetPosition(3, new Vector3(x0, y1));
+        }
+    }
+}

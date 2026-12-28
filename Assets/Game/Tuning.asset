@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eab1626ae42843f0b54ff15338733ca, type: 3}
+  m_Name: Tuning
+  m_EditorClassIdentifier: WobbleRun.Game::WobbleRun.Tuning
+  rules:
+    surfaceY: 0
+    bowlBottomY: -4
+    topY: 0.9
+    deepY: -3.2
+    hitRadius: 0.6
+    startSpeed: 7
+    maxSpeed: 12
+    maxSpeedAt: 1000
+    stompTime: 0.6
+    sinkTime: 1.2
+    riseTime: 1.5
+    stuckTime: 0.7
+    tapLimit: 0.15
+    surfaceTapZone: 0.3
+    hopTime: 0.35
+    air: 3
+    coldAir: 4.5
+    lowAirWarning: 1
+    spoonStart: 8
+    spoonStep: 2.5
+    spoonRecoverDelay: 5
+    spoonRecoverStep: 1
+    hitKindness: 0.05
+    biscuitWidth: 1.6
+    biscuitBottom: -1.6
+    strawberryRadius: 0.9
+    strawberryY: -1.2
+    ladleWidth: 2
+    ladleBottom: 0.3
+    raisinWidth: 3
+    raisinTop: -2.9
+    whiskRadius: 0.5
+    whiskHigh: 1
+    whiskLow: -3
+    whiskPeriod: 4
+    firstObstacleAt: 30
+    gapStart: 2.4
+    gapEnd: 1.8
+    gapEndAt: 600
+    gapBothUnder: 3.4
+    gapWhisk: 2.2
+    hotSink: 1.4
+    coldSink: 0.7
+    coldRise: 0.7
+    coldGap: 0.7
+    zoneSwapEvery: 40
+    zoneWarnAhead: 15
+    thinBiscuitChance: 0.25
+    robotSpace: 0.1
+    robotTime: 0.1
+    pointsCherry: 5
+    pointsNearMiss: 10
+    nearMissDistance: 0.4
+    pointsBottom: 25
+    pointsLowAir: 50
+    lowAirBonus: 0.5
+  cameraSize: 4.6
+  cameraCenterY: -0.15
+  chickenScreenX: 0.33
+  stompKick: 0.08
+  loseFreeze: 0.05
+  funnyTime: 0.6
+  restartLock: 0.15
+  springStiffness: 60
+  springDamping: 4
+  springSpread: 18
+  stompSplash: -2.2
+  countdownStep: 0.6
+  breakAfterMinutes: 30
+  shortBuzzMs: 25
+  longBuzzMs: 180
+  musicUnderCutoff: 900
