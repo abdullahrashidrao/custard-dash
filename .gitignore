@@ -32,3 +32,4 @@ sysinfo.txt
 /AgentScripts/
 /Screenshots/
 test-results.xml
+.utmp/
