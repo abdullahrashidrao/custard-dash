@@ -89,6 +89,30 @@ Cherries always mark one safe path. A new player who follows the cherries must s
 | Touching the bottom and coming back up | 25 |
 | Coming up with under 0.5 s of air | 50 |
 
+Near misses in a row make a combo: the second is worth x2, the third x3, up to x5. Passing an obstacle without a near miss ends the combo. Obstacles smashed by the sumo or passed with the shield do not count either way.
+
+## Power-ups
+
+One power-up comes every 6 to 10 obstacles, after 60 m. It sits 1.75 m in front of an obstacle, on the robot's safe path (the same path the cherries mark). Power-ups use their own random numbers from the seed, so they never change which obstacles come.
+
+| Power-up | What it does |
+| --- | --- |
+| Shield | A bubble around her. The next hit pops it instead of ending the run. Then 0.5 s where nothing can hit her. Air and the spoon still count. |
+| Air bottle | Air stays full for 4 s. |
+| Magnet | For 6 s she picks up cherries up to 3.5 m away. |
+
+## Bowls
+
+The rules never change, but the look does: every 1,000 m the bowl changes from custard to chocolate pudding, then strawberry jelly, then back to custard. Each has its own warm, hot and cold colours. Hard custard stays pale and cracked in every bowl.
+
+## Reasons to play again
+
+- **Best flag:** a flag stands where her longest run ended. Passing it shows "Farther than ever!"
+- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
+- **Chef level:** every point of score fills the chef level bar. Level 1 needs 400 points, and each level needs 200 more than the last. Each new level gives 30 cherries, then 5 more per level, up to 80.
+- **Game over** shows finished missions, the level bar filling, and either how close she came to her best run or how far she got on the next mission.
+- No daily streaks or other timers: nothing punishes a child for not playing.
+
 ## Daily Bowl
 
 - One course for everyone each day. The seed is the date in UTC, as YYYYMMDD.

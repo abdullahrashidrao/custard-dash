@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WobbleRun
 {
-    public enum Snd { Stomp, Gulp, Crack, Pop, Cherry, Heart, Bonk, Splash, Bonus, Click, Scoop, Crumble }
+    public enum Snd { Stomp, Gulp, Crack, Pop, Cherry, Heart, Bonk, Splash, Bonus, Click, Scoop, Crumble, Power, Mission, ShieldPop }
 
     /// <summary>Sounds made in code at start-up, plus a small music loop that goes muffled under the custard.</summary>
     public class Sfx : MonoBehaviour
@@ -20,7 +20,7 @@ namespace WobbleRun
 
         public void Init()
         {
-            clips = new AudioClip[12];
+            clips = new AudioClip[15];
             clips[(int)Snd.Stomp] = Make("stomp", 0.18f, (t, n) => Mathf.Sin(2 * Mathf.PI * Mathf.Lerp(95f, 45f, t / 0.18f) * t) * Env(t, 0.003f, 0.16f) * 0.9f + n * Env(t, 0.001f, 0.02f) * 0.4f);
             clips[(int)Snd.Gulp] = Make("gulp", 0.22f, (t, n) => Mathf.Sin(2 * Mathf.PI * (330f - 900f * t) * t) * Env(t, 0.01f, 0.2f) * 0.6f);
             clips[(int)Snd.Crack] = Make("crack", 0.16f, (t, n) => n * Env(t, 0.001f, 0.15f) * (0.5f + 0.5f * Mathf.Sign(Mathf.Sin(t * 900f))) * 0.7f);
@@ -32,6 +32,9 @@ namespace WobbleRun
             clips[(int)Snd.Bonus] = Make("bonus", 0.3f, (t, n) => Mathf.Sin(2 * Mathf.PI * (t < 0.1f ? 784f : (t < 0.2f ? 988f : 1175f)) * t) * Env(t, 0.002f, 0.29f) * 0.3f);
             clips[(int)Snd.Click] = Make("click", 0.05f, (t, n) => Mathf.Sin(2 * Mathf.PI * 1200f * t) * Env(t, 0.001f, 0.04f) * 0.3f);
             clips[(int)Snd.Scoop] = Make("scoop", 0.5f, (t, n) => (Mathf.Sin(2 * Mathf.PI * (200f + 600f * t) * t) * 0.4f + n * 0.15f) * Env(t, 0.01f, 0.48f));
+            clips[(int)Snd.Power] = Make("power", 0.4f, (t, n) => Mathf.Sin(2 * Mathf.PI * (523f * Mathf.Pow(2f, Mathf.Floor(t / 0.08f) * 4f / 12f)) * t) * Env(t, 0.002f, 0.38f) * 0.32f);
+            clips[(int)Snd.Mission] = Make("mission", 0.7f, (t, n) => (Mathf.Sin(2 * Mathf.PI * (t < 0.12f ? 659f : (t < 0.24f ? 784f : 1047f)) * t) + 0.4f * Mathf.Sin(2 * Mathf.PI * 523f * t)) * Env(t, 0.003f, 0.68f) * 0.25f);
+            clips[(int)Snd.ShieldPop] = Make("shieldpop", 0.3f, (t, n) => (Mathf.Sin(2 * Mathf.PI * (900f - 1800f * t) * t) * 0.5f + n * 0.35f * Env(t, 0.001f, 0.05f)) * Env(t, 0.002f, 0.28f));
             clips[(int)Snd.Crumble] = Make("crumble", 0.3f, (t, n) => n * Env(t, 0.002f, 0.28f) * (Mathf.Sin(t * 300f) > 0.3f ? 0.6f : 0.15f));
 
             voices = new AudioSource[8];

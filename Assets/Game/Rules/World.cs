@@ -65,6 +65,7 @@ namespace WobbleRun.Rules
         public float phase;    // whisk only, seconds
         public bool thin;      // biscuit only: sumo breaks it
         public bool broken;    // set during a run
+        public bool shielded;  // set during a run: the shield popped on it, it can no longer hit her
 
         public float Left => x - halfWidth;
         public float Right => x + halfWidth;
@@ -140,6 +141,7 @@ namespace WobbleRun.Rules
     {
         public float x, y;
         public bool taken;
+        public float takenAt; // run time, so the picture can fly to her
     }
 
     public struct Spoon

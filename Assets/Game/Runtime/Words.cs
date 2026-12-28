@@ -44,6 +44,32 @@ namespace WobbleRun
         public const string ShareText = "I scored {0} in today's Wobble Run Daily Bowl ({1})!";
         public const string TesterStats = "Runs today {0}   Longest run {1} m";
         public const string RunCherries = "{0} cherries";
+        public const string Missions = "Missions";
+        public const string MissionsHint = "All in one run. Each one gives cherries!";
+        public const string MissionDone = "Mission done! +{0}";
+        public const string MissionReward = "+{0}";
+        public const string MissionOnePower = "Pick up a power-up";
+        public const string MissionsFinished = "Missions done: {0}";
+        public const string Combo = "Combo x{0}!";
+        public const string Saved = "Saved!";
+        public const string BestFlag = "BEST";
+        public const string PassedBest = "Farther than ever!";
+        public static readonly string[] PowerNames = { "Shield!", "Air bottle!", "Magnet!" };
+        public static readonly string[] FlavourNames = { "Custard!", "Chocolate pudding!", "Strawberry jelly!" };
+        public static readonly string[] MissionLines =
+        {
+            "Run {0} m",
+            "Grab {0} cherries",
+            "Get {0} near misses",
+            "Pick up {0} power-ups",
+            "Touch the bottom {0} times",
+            "Score {0}",
+            "Make a x{0} combo",
+        };
+        public const string Level = "Chef level {0}";
+        public const string LevelUp = "Level up! +{0} cherries";
+        public const string ToBest = "Only {0} m to your best run!";
+        public const string MissionNext = "Mission: {0}  ({1}/{2})";
         public const string Tuning = "Tuning";
         public const string CopyValues = "Copy values";
         public const string HitAreas = "Hit areas";

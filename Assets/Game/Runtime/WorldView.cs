@@ -32,7 +32,9 @@ namespace WobbleRun
         public SpriteRenderer chicken;
         SpriteRenderer stuckBlock, spoon, spoonShadow;
         readonly SpriteRenderer[] bubbles = new SpriteRenderer[3];
-        Pool biscuits, ladles, raisins, berries, whisks, cherries;
+        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers;
+        SpriteRenderer shieldBubble, magnetRing, flagPole, flagCloth;
+        public float bestX; // where the best run ended; 0 hides the flag
         SpriteRenderer[] plates = new SpriteRenderer[6];
         float[] plateX = new float[6], plateT = new float[6];
         int nextPlate;
@@ -89,6 +91,26 @@ namespace WobbleRun
                 return root;
             });
             cherries = new Pool(() => Art.NewSprite("Cherry", transform, Art.Cherry, 5).transform);
+            powers = new Pool(() =>
+            {
+                var root = new GameObject("PowerUp").transform; root.SetParent(transform, false);
+                var halo = Art.NewSprite("Halo", root, Art.SoftCircle, 5, new Color(1f, 1f, 0.85f, 0.85f));
+                halo.transform.localScale = Vector3.one * 2.4f;
+                Art.NewSprite("Icon", root, Art.Shield, 6);
+                return root;
+            });
+            shieldBubble = Art.NewSprite("ShieldBubble", transform, Art.Circle, 11, new Color(0.55f, 0.85f, 1f, 0.3f));
+            var rim = Art.NewSprite("Rim", shieldBubble.transform, Art.Ring, 12, new Color(0.8f, 0.96f, 1f, 0.95f));
+            var shine = Art.NewSprite("Shine", shieldBubble.transform, Art.Circle, 12, new Color(1f, 1f, 1f, 0.7f));
+            shine.transform.localPosition = new Vector3(-0.22f, 0.24f, 0f);
+            shine.transform.localScale = Vector3.one * 0.14f;
+            shieldBubble.gameObject.SetActive(false);
+            magnetRing = Art.NewSprite("MagnetRing", transform, Art.Ring, 9, new Color(0.89f, 0.2f, 0.23f, 0.5f));
+            magnetRing.gameObject.SetActive(false);
+            flagPole = Art.NewSprite("FlagPole", transform, Art.White, 3, Art.Brown);
+            flagPole.transform.localScale = new Vector3(0.12f, 3.4f, 1f);
+            flagCloth = Art.NewSprite("FlagCloth", transform, Art.Pennant, 4);
+            flagCloth.transform.localScale = Vector3.one * 1.1f;
 
             for (int i = 0; i < parts.Length; i++)
             {
@@ -113,6 +135,8 @@ namespace WobbleRun
             for (int i = 0; i < parts.Length; i++) { parts[i].life = 0f; partViews[i].gameObject.SetActive(false); }
             squash = 0f;
             hitFlash = 0f;
+            shieldBubble.gameObject.SetActive(false);
+            magnetRing.gameObject.SetActive(false);
             chicken.transform.rotation = Quaternion.identity;
             chicken.transform.localScale = Vector3.one;
             visualY = T.topY;
@@ -260,7 +284,7 @@ namespace WobbleRun
             }
             biscuits.End(); ladles.End(); raisins.End(); berries.End(); whisks.End();
 
-            // Cherries
+            // Cherries. Taken ones fly to her for a moment (far ones too, with the magnet).
             cherries.Begin();
             var ch = run.course.cherries;
             for (int i = 0; i < ch.Count; i++)
@@ -268,11 +292,68 @@ namespace WobbleRun
                 var c = ch[i];
                 if (c.x < camLeft - 1f) continue;
                 if (c.x > camRight + 1f) break;
-                if (c.taken) continue;
                 var t = cherries.Next();
-                t.position = new Vector3(c.x, c.y + Mathf.Sin(Time.time * 4f + c.x) * 0.07f, 0f);
+                var home = new Vector3(c.x, c.y + Mathf.Sin(Time.time * 4f + c.x) * 0.07f, 0f);
+                if (c.taken)
+                {
+                    float age = (run.time - c.takenAt) / 0.22f;
+                    if (age >= 1f) { t.gameObject.SetActive(false); continue; }
+                    t.position = Vector3.Lerp(home, new Vector3(x, visualY, 0f), age * age);
+                    t.localScale = Vector3.one * (1f - 0.6f * age);
+                }
+                else { t.position = home; t.localScale = Vector3.one; }
             }
             cherries.End();
+
+            // Power-ups: a glowing badge that bobs.
+            powers.Begin();
+            var pu = run.course.powerUps;
+            for (int i = 0; i < pu.Count; i++)
+            {
+                var u = pu[i];
+                if (u.x < camLeft - 2f) continue;
+                if (u.x > camRight + 2f) break;
+                if (u.taken) continue;
+                var t = powers.Next();
+                t.position = new Vector3(u.x, u.y + Mathf.Sin(Time.time * 3f + u.x) * 0.12f, 0f);
+                float pulse = 1f + 0.12f * Mathf.Sin(Time.time * 6f);
+                t.GetChild(0).localScale = Vector3.one * 2.4f * pulse;
+                var icon = t.GetChild(1).GetComponent<SpriteRenderer>();
+                var want = Art.Powers[(int)u.kind];
+                if (icon.sprite != want) icon.sprite = want;
+            }
+            powers.End();
+
+            // Shield bubble and magnet ring around her.
+            bool sh = run.shield;
+            if (shieldBubble.gameObject.activeSelf != sh) shieldBubble.gameObject.SetActive(sh);
+            if (sh)
+            {
+                float w = Mathf.Sin(Time.time * 5f) * 0.06f;
+                shieldBubble.transform.position = new Vector3(x + 0.05f, visualY, 0f);
+                shieldBubble.transform.localScale = new Vector3(2.6f + w, 2.6f - w, 1f);
+            }
+            bool mg = run.magnetT > 0f;
+            if (magnetRing.gameObject.activeSelf != mg) magnetRing.gameObject.SetActive(mg);
+            if (mg)
+            {
+                float k = Mathf.Repeat(Time.time * 1.5f, 1f);
+                magnetRing.transform.position = new Vector3(x, visualY, 0f);
+                magnetRing.transform.localScale = Vector3.one * (1.5f + k * (T.magnetReach * 2f - 1.5f));
+                float fade = run.magnetT < 1f ? (Mathf.Repeat(Time.time * 6f, 1f) < 0.5f ? 0.15f : 0.5f) : 0.5f;
+                magnetRing.color = new Color(0.89f, 0.2f, 0.23f, fade * (1f - k));
+            }
+
+            // Flag where the best run ended.
+            bool flag = bestX > 20f && bestX > camLeft - 2f && bestX < camRight + 2f;
+            if (flagPole.gameObject.activeSelf != flag) { flagPole.gameObject.SetActive(flag); flagCloth.gameObject.SetActive(flag); }
+            if (flag)
+            {
+                float fy = T.surfaceY + custard.HeightAt(bestX);
+                flagPole.transform.position = new Vector3(bestX, fy + 1.5f, 0f);
+                flagCloth.transform.position = new Vector3(bestX + 0.55f, fy + 2.75f, 0f);
+                flagCloth.transform.localScale = new Vector3(1.1f * (0.92f + 0.08f * Mathf.Sin(Time.time * 7f)), 1.1f, 1f);
+            }
 
             // Spoon: visible at the left edge when close, with a growing shadow.
             DrawSpoon(run.spoon.distance, x, camLeft);
@@ -310,6 +391,8 @@ namespace WobbleRun
         public void DrawLoss(EndReason why, float k, float x, float y, float spoonDistance)
         {
             var tr = chicken.transform;
+            if (shieldBubble.gameObject.activeSelf) shieldBubble.gameObject.SetActive(false);
+            if (magnetRing.gameObject.activeSelf) magnetRing.gameObject.SetActive(false);
             switch (why)
             {
                 case EndReason.Air:

@@ -16,6 +16,8 @@ namespace WobbleRun
         public static Sprite ChickenStomp, ChickenSink, ChickenRise, ChickenStuck;
         public static Sprite Biscuit, Ladle, Raisins, Strawberry, Whisk, Spoon, HardCustard, Cherry, Bubble, Drop;
         public static Sprite White, Circle, SoftCircle, RoundFill, RoundLine, Triangle, Gear, Tile, Crack, Ring;
+        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll;
+        public static Sprite[] Powers;
         public static Material Unlit;
 
         public static Color Hex(int rgb, float a = 1f) =>
@@ -50,12 +52,106 @@ namespace WobbleRun
                 return new Color(1, 1, 1, a);
             }, 128f);
             Tile = MakeTile();
+            MakeExtras();
             Crack = Make(64, 256, (x, y) =>
             {
                 float cx = 32f + 12f * Mathf.Sin(y * 0.15f) + 6f * Mathf.Sin(y * 0.41f);
                 float a = Mathf.Clamp01(1f - Mathf.Abs(x - cx) / 3f);
                 return new Color(Brown.r, Brown.g, Brown.b, a);
             }, 64f);
+        }
+
+        // ---------- power-ups, flag, star: flat shapes with the thick brown outline ----------
+
+        static readonly Vector2[] ShieldPts =
+        {
+            new Vector2(22, 110), new Vector2(64, 119), new Vector2(106, 110), new Vector2(104, 70), new Vector2(94, 44),
+            new Vector2(78, 24), new Vector2(64, 11), new Vector2(50, 24), new Vector2(34, 44), new Vector2(24, 70),
+        };
+        static readonly Vector2[] PennantPts = { new Vector2(10, 118), new Vector2(118, 86), new Vector2(10, 54) };
+
+        static void MakeExtras()
+        {
+            Color blue = Hex(0x4FA3E0), light = Hex(0x8CCFF5), sky = Hex(0xA9E6FF), steel = Hex(0xDDE3E6);
+            Shield = Shape(128, (x, y) => Poly(x, y, ShieldPts), (x, y) =>
+            {
+                if (Poly(x, y, StarPts(64, 72, 22, 10)) < 0f) return Color.white;
+                return x < 64 ? light : blue;
+            }, 110f);
+            AirBottle = Shape(128, (x, y) => Mathf.Min(Mathf.Min(
+                    RoundBox(x, y, 64, 52, 32, 42, 18), RoundBox(x, y, 64, 99, 14, 10, 4)), RoundBox(x, y, 64, 114, 20, 9, 5)),
+                (x, y) =>
+                {
+                    if (y > 104) return Boot;
+                    if (Dist(x, y, 72, 52) < 8f || Dist(x, y, 56, 34) < 5f || Dist(x, y, 66, 74) < 4f) return Color.white;
+                    if (x > 40 && x < 49 && y > 28 && y < 80) return Color.Lerp(sky, Color.white, 0.7f);
+                    return sky;
+                }, 110f);
+            Magnet = Shape(128, (x, y) =>
+            {
+                float d = y <= 60 ? Mathf.Abs(Dist(x, y, 64, 60) - 30f) - 12f : Mathf.Min(Mathf.Abs(x - 34f), Mathf.Abs(x - 94f)) - 12f;
+                return Mathf.Max(d, y - 112f);
+            }, (x, y) => y > 88 ? steel : Boot, 110f);
+            Pennant = Shape(128, (x, y) => Poly(x, y, PennantPts), (x, y) => (Mathf.FloorToInt(x / 18f) + Mathf.FloorToInt(y / 18f)) % 2 == 0 ? Boot : Color.white, 128f);
+            Star = Shape(128, (x, y) => Poly(x, y, StarPts(64, 62, 58, 26)), (x, y) => Custard, 128f);
+            Scroll = Shape(128, (x, y) => RoundBox(x, y, 64, 64, 46, 56, 10), (x, y) =>
+            {
+                bool line = (y > 30 && y < 98) && x > 36 && x < 92 && Mathf.Repeat(y - 30, 17) < 6;
+                return line ? Hex(0xC9A46A) : Cream;
+            }, 128f);
+            Powers = new[] { Shield, AirBottle, Magnet };
+        }
+
+        static Vector2[] StarPts(float cx, float cy, float r1, float r0)
+        {
+            var p = new Vector2[10];
+            for (int i = 0; i < 10; i++)
+            {
+                float a = Mathf.PI * 0.5f + i * Mathf.PI / 5f;
+                float r = (i & 1) == 0 ? r1 : r0;
+                p[i] = new Vector2(cx + Mathf.Cos(a) * r, cy + Mathf.Sin(a) * r);
+            }
+            return p;
+        }
+
+        /// <summary>A sprite from a distance function (pixels, below zero is inside), filled, with a brown outline.</summary>
+        static Sprite Shape(int size, System.Func<float, float, float> sdf, System.Func<float, float, Color> fill, float ppu)
+        {
+            const float line = 7f;
+            return Make(size, size, (x, y) =>
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                float d = sdf(px, py);
+                if (d > 1f) return new Color(0, 0, 0, 0);
+                float a = Mathf.Clamp01(0.5f - d);
+                Color c = Color.Lerp(fill(px, py), Brown, Mathf.Clamp01(d + line + 0.5f));
+                c.a = a;
+                return c;
+            }, ppu);
+        }
+
+        static float RoundBox(float px, float py, float cx, float cy, float hw, float hh, float r)
+        {
+            float qx = Mathf.Abs(px - cx) - hw + r, qy = Mathf.Abs(py - cy) - hh + r;
+            float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        /// <summary>Signed distance to a polygon (pixels).</summary>
+        static float Poly(float px, float py, Vector2[] v)
+        {
+            var p = new Vector2(px, py);
+            float d = float.MaxValue;
+            bool inside = false;
+            for (int i = 0, j = v.Length - 1; i < v.Length; j = i++)
+            {
+                Vector2 e = v[j] - v[i], w = p - v[i];
+                Vector2 b = w - e * Mathf.Clamp01(Vector2.Dot(w, e) / Vector2.Dot(e, e));
+                d = Mathf.Min(d, b.sqrMagnitude);
+                if ((v[i].y > py) != (v[j].y > py) && px < (v[j].x - v[i].x) * (py - v[i].y) / (v[j].y - v[i].y) + v[i].x) inside = !inside;
+            }
+            d = Mathf.Sqrt(d);
+            return inside ? -d : d;
         }
 
         static Sprite L(string name)

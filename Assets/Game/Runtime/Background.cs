@@ -10,6 +10,15 @@ namespace WobbleRun
         Transform[] shelves = new Transform[2];
         Transform rim;
         SpriteRenderer bowl, bowlEdge;
+        Color tileTint = Color.white, tileTarget = Color.white;
+        static readonly Color[] FlavourTint = { Color.white, Art.Hex(0xF5C9A8), Art.Hex(0xE8C8FF) };
+
+        /// <summary>The wall tiles take a soft tint of the bowl's flavour.</summary>
+        public void SetFlavour(WobbleRun.Rules.Flavour f, bool instant = false)
+        {
+            tileTarget = FlavourTint[(int)f];
+            if (instant) { tileTint = tileTarget; tiles.color = tileTint; }
+        }
 
         public void Init(float bowlBottom)
         {
@@ -89,8 +98,9 @@ namespace WobbleRun
             return root;
         }
 
-        public void Tick(Vector3 cam)
+        public void Tick(Vector3 cam, float dt)
         {
+            if (tileTint != tileTarget) { tileTint = Color.Lerp(tileTint, tileTarget, dt * 1.5f); tiles.color = tileTint; }
             // Far layer: tiles move at 20% of the camera.
             const float tileW = 1.6f;
             tiles.transform.position = new Vector3(cam.x - Mathf.Repeat(cam.x * 0.2f, tileW), cam.y + 0.5f, 0f);

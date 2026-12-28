@@ -16,6 +16,7 @@ namespace WobbleRun.Rules
         public readonly CharacterStats robotCharacter;
         public readonly List<Obstacle> obstacles = new List<Obstacle>(512);
         public readonly List<Cherry> cherries = new List<Cherry>(2048);
+        public readonly List<PowerUp> powerUps = new List<PowerUp>(64);
 
         // Stats for tests.
         public int rerolls;
@@ -24,6 +25,8 @@ namespace WobbleRun.Rules
         public readonly int[] failsByReason = new int[6];
 
         Rng rng;
+        Rng powerRng; // its own stream, so power-ups never change which obstacles come
+        int powerCountdown;
         Robot.State snap;
         float lastRight;
         ObstacleKind lastKind;
@@ -41,6 +44,8 @@ namespace WobbleRun.Rules
             t = tuning;
             this.robotCharacter = robotCharacter;
             rng = new Rng(seed);
+            powerRng = new Rng(seed ^ 0x5EED);
+            powerCountdown = powerRng.Range(t.powerEveryMin, t.powerEveryMax + 1);
             snap = Robot.State.Begin(t, robotCharacter);
             lastRight = 0f;
         }
@@ -68,6 +73,7 @@ namespace WobbleRun.Rules
                 {
                     obstacles.Add(o);
                     PlaceCherries(o);
+                    PlacePowerUp(o);
                     snap = s;
                     lastRight = o.Right;
                     lastKind = kind;
@@ -114,6 +120,28 @@ namespace WobbleRun.Rules
             if (Zones.At(d, t) == Zone.Cold) gap /= t.coldGap;
             gap += extraGap;
             return lastRight + gap * t.SpeedAt(d);
+        }
+
+        void PlacePowerUp(in Obstacle o)
+        {
+            if (o.Left < t.powerFrom) return;
+            if (--powerCountdown > 0) return;
+            powerCountdown = powerRng.Range(t.powerEveryMin, t.powerEveryMax + 1);
+            float px = o.Left - t.hitRadius - t.powerBefore;
+            if (!PathY(px, out float py)) return;
+            var kind = (PowerKind)powerRng.Range(0, 3);
+            powerUps.Add(new PowerUp { kind = kind, x = px, y = py });
+        }
+
+        /// <summary>Height of the robot's path at x, from the last Pass.</summary>
+        bool PathY(float x, out float y)
+        {
+            y = 0f;
+            for (int j = 0; j < pathX.Count; j++)
+            {
+                if (pathX[j] >= x) { y = pathY[j]; return j > 0 || pathX[j] - x < 0.3f; }
+            }
+            return false;
         }
 
         void PlaceCherries(in Obstacle o)

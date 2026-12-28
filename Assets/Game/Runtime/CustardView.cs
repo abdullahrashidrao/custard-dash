@@ -26,6 +26,7 @@ namespace WobbleRun
         Color targetTop, targetDeep;
         float time;
         public Zone zone;
+        bool shineSet; Flavour shineFlavour;
 
         public void Init(Tuning tn, float bowlBottom)
         {
@@ -85,15 +86,25 @@ namespace WobbleRun
             return lr;
         }
 
-        public void SetZone(Zone z, bool instant = false)
+        public Flavour flavour;
+
+        // Top and deep colour for each flavour (custard, chocolate, jelly) and zone (warm, hot, cold).
+        static readonly int[] Looks =
+        {
+            0xFFD449, 0xEE9A2E,  0xFFA21F, 0xD93A14,  0xE3E89A, 0x8FC9B9,
+            0xB0703F, 0x6A3519,  0xC8662A, 0x7E1F0E,  0xC4AE9C, 0x6F8F8C,
+            0xFF7FA0, 0xC72A5E,  0xFF6A48, 0xB3122E,  0xF6C2DE, 0x9E8FD6,
+        };
+
+        public void SetZone(Zone z, bool instant = false) => SetLook(flavour, z, instant);
+
+        public void SetLook(Flavour f, Zone z, bool instant = false)
         {
             zone = z;
-            switch (z)
-            {
-                case Zone.Hot: targetTop = Art.Hex(0xFFA21F); targetDeep = Art.Hex(0xD93A14); break;
-                case Zone.Cold: targetTop = Art.Hex(0xE3E89A); targetDeep = Art.Hex(0x8FC9B9); break;
-                default: targetTop = Art.Custard; targetDeep = Art.Hex(0xEE9A2E); break;
-            }
+            flavour = f;
+            int i = ((int)f * 3 + (int)z) * 2;
+            targetTop = Art.Hex(Looks[i]);
+            targetDeep = Art.Hex(Looks[i + 1]);
             if (instant) { top = targetTop; deep = targetDeep; }
         }
 
@@ -126,6 +137,12 @@ namespace WobbleRun
             time += dt;
             top = Color.Lerp(top, targetTop, dt * 1.5f);
             deep = Color.Lerp(deep, targetDeep, dt * 1.5f);
+            if (!shineSet || shineFlavour != flavour)
+            {
+                shineSet = true; shineFlavour = flavour;
+                var sc = flavour == Flavour.Chocolate ? new Color(0.95f, 0.78f, 0.6f, 0.75f) : new Color(1f, 0.97f, 0.8f, 0.9f);
+                shine.startColor = shine.endColor = sc;
+            }
 
             int first = Mathf.FloorToInt(camLeft / Spacing) - 2;
             float k = tuning.springStiffness, d = tuning.springDamping, spread = tuning.springSpread;

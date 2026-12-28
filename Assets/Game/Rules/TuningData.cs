@@ -80,6 +80,28 @@ namespace WobbleRun.Rules
         public int pointsBottom = 25;
         public int pointsLowAir = 50;
         public float lowAirBonus = 0.5f;
+        public int comboMax = 5;           // near misses in a row: x2, x3 ... up to this
+        public float pickReach = 0.35f;    // added to her hit radius when picking up cherries and power-ups
+
+        // Power-ups
+        public float powerFrom = 60f;      // no power-ups before this distance
+        public int powerEveryMin = 6;      // obstacles between two power-ups
+        public int powerEveryMax = 10;
+        public float powerBefore = 1.75f;  // metres in front of the obstacle's danger edge, on the robot's path
+        public float shieldGrace = 0.5f;   // after the shield pops, nothing can hit her for this long
+        public float airBottleTime = 4f;   // air stays full
+        public float magnetTime = 6f;
+        public float magnetReach = 3.5f;
+
+        // Chef level: score fills it, each new level gives cherries
+        public int levelXpBase = 400;
+        public int levelXpStep = 200;
+        public int levelReward = 30;
+        public int levelRewardStep = 5;
+        public int levelRewardMax = 80;
+
+        // Bowls: the custard changes flavour every this many metres
+        public float flavourEvery = 1000f;
 
         public TuningData Clone() => (TuningData)MemberwiseClone();
 

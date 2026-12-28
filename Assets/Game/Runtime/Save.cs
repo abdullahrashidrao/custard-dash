@@ -22,6 +22,10 @@ namespace WobbleRun
         public int statsDate;
         public int runsToday;
         public int longestRun;
+        public int[] missionSlots = { 0, 1, 2 }; // mission numbers now open
+        public int nextMission = 3;
+        public int missionsDone;
+        public long xp; // all score ever, for the chef level
 
         public bool IsUnlocked(int id) => (unlockedMask & (1 << id)) != 0;
     }
@@ -40,6 +44,9 @@ namespace WobbleRun
             if (data.unlockedMask == 0) data.unlockedMask = 1;
             if (data.cherries < 0) data.cherries = 0;
             if (data.chosen < 0 || data.chosen > 4 || !data.IsUnlocked(data.chosen)) data.chosen = 0;
+            if (data.missionSlots == null || data.missionSlots.Length != 3) { data.missionSlots = new[] { 0, 1, 2 }; data.nextMission = 3; }
+            if (data.nextMission < 3) data.nextMission = 3;
+            if (data.xp < 0) data.xp = 0;
         }
 
         public static SaveData TryParse(string json)
