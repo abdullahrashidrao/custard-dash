@@ -32,6 +32,7 @@ Details that make it feel fair:
 - She has 3 s of air. It goes down while her centre is below the surface and fills at once when she comes up.
 - In cold custard she has 4.5 s, because she moves slowly there.
 - Show air as three bubbles beside her. The last one blinks and there is a heartbeat sound under 1 s.
+- An air bar over her head while she is under: blue above half, orange below half, red and blinking in the last second.
 
 ## The spoon
 

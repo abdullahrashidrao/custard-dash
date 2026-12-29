@@ -34,6 +34,8 @@ namespace WobbleRun
         readonly SpriteRenderer[] bubbles = new SpriteRenderer[3];
         Pool biscuits, ladles, raisins, berries, whisks, cherries, powers, goldens, jellies, airBubbles, fishes;
         readonly SpriteRenderer[] flapDots = new SpriteRenderer[3];
+        SpriteRenderer airOutline, airBack, airFill, airIcon; // the air bar over her head
+        const float AirBarW = 1.8f, AirBarH = 0.26f;
         float boingT = 9f; // time since the last bounce, for the jelly's wobble
         SpriteRenderer shieldBubble, magnetRing, flagPole, flagCloth, rushGlow;
         float rushK, sparkT;
@@ -120,6 +122,14 @@ namespace WobbleRun
                 ring.transform.localScale = Vector3.one * 1.25f;
                 return root;
             });
+            airOutline = Art.NewSprite("AirOutline", transform, Art.White, 19, Art.Brown);
+            airOutline.transform.localScale = new Vector3(AirBarW + 0.12f, AirBarH + 0.12f, 1f);
+            airBack = Art.NewSprite("AirBack", transform, Art.White, 20, new Color(0.16f, 0.33f, 0.32f));
+            airBack.transform.localScale = new Vector3(AirBarW, AirBarH, 1f);
+            airFill = Art.NewSprite("AirFill", transform, Art.White, 21, Art.Hex(0x7FD8FF));
+            airIcon = Art.NewSprite("AirIcon", transform, Art.Bubble, 22);
+            airIcon.transform.localScale = Vector3.one * 1.1f;
+            ShowAirBar(false);
             for (int i = 0; i < flapDots.Length; i++)
             {
                 flapDots[i] = Art.NewSprite("Flap" + i, transform, Art.Circle, 18, Color.white);
@@ -178,12 +188,20 @@ namespace WobbleRun
             rushK = 0f;
             boingT = 9f;
             for (int i = 0; i < flapDots.Length; i++) flapDots[i].gameObject.SetActive(false);
+            ShowAirBar(false);
             chicken.transform.rotation = Quaternion.identity;
             chicken.transform.localScale = Vector3.one;
             visualY = T.topY;
         }
 
         // ---------- effects ----------
+
+        void ShowAirBar(bool on)
+        {
+            if (airOutline.gameObject.activeSelf == on) return;
+            airOutline.gameObject.SetActive(on); airBack.gameObject.SetActive(on);
+            airFill.gameObject.SetActive(on); airIcon.gameObject.SetActive(on);
+        }
 
         /// <summary>The jelly she just landed on wobbles.</summary>
         public void Boing() { boingT = 0f; squash = 1f; }
@@ -313,6 +331,29 @@ namespace WobbleRun
                 if (on && i == 0 && r.air < T.lowAirWarning) on = Mathf.Repeat(Time.time * 6f, 1f) < 0.6f;
                 if (bubbles[i].gameObject.activeSelf != on) bubbles[i].gameObject.SetActive(on);
                 if (on) bubbles[i].transform.position = new Vector3(x - 1.1f, visualY + 0.7f - i * 0.45f, 0f);
+            }
+
+            // Air bar over her head: full is blue, it turns orange, then red and blinks when almost empty.
+            ShowAirBar(showAir);
+            if (showAir)
+            {
+                float k = Mathf.Clamp01(r.air / p.airMax);
+                float by = visualY + 1.5f;
+                airOutline.transform.position = new Vector3(x, by, 0f);
+                airBack.transform.position = new Vector3(x, by, 0f);
+                float w = AirBarW * k;
+                airFill.transform.localScale = new Vector3(w, AirBarH, 1f);
+                airFill.transform.position = new Vector3(x - AirBarW * 0.5f + w * 0.5f, by, 0f);
+                Color c = k > 0.5f ? Art.Hex(0x7FD8FF) : Art.Hex(0xFFA53D);
+                if (r.air < T.lowAirWarning)
+                {
+                    c = Art.Boot;
+                    if (Mathf.Repeat(Time.time * 6f, 1f) > 0.6f) c = Color.white;
+                }
+                airFill.color = c;
+                airIcon.transform.position = new Vector3(x - AirBarW * 0.5f - 0.25f, by, 0f);
+                float pop = r.air < T.lowAirWarning ? 1f + 0.15f * Mathf.Sin(Time.time * 18f) : 1f;
+                airIcon.transform.localScale = Vector3.one * 1.1f * pop;
             }
 
             // Plates melt away over one stomp.
@@ -527,6 +568,7 @@ namespace WobbleRun
             if (shieldBubble.gameObject.activeSelf) shieldBubble.gameObject.SetActive(false);
             if (magnetRing.gameObject.activeSelf) magnetRing.gameObject.SetActive(false);
             if (rushGlow.gameObject.activeSelf) rushGlow.gameObject.SetActive(false);
+            ShowAirBar(false);
             chicken.color = chickenTint;
             switch (why)
             {
