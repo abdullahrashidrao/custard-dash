@@ -26,5 +26,6 @@ namespace WobbleRun
         public float shortBuzzMs = 25f;
         public float longBuzzMs = 180f;
         public float musicUnderCutoff = 900f;
+        public float rushMusicPitch = 1.12f;
     }
 }

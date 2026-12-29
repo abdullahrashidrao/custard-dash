@@ -17,6 +17,11 @@ namespace WobbleRun.Rules
         Combo = 1 << 8,
         FlavourChanged = 1 << 9,
         PowerEnded = 1 << 10,
+        Rush = 1 << 11,
+        RushEnded = 1 << 12,
+        Smash = 1 << 13,
+        Wave = 1 << 14,
+        Golden = 1 << 15,
     }
 
     /// <summary>One run: movement, course, spoon, score and how it ends. Step at 60 per second.</summary>
@@ -51,6 +56,18 @@ namespace WobbleRun.Rules
         public int combo, bestCombo;
         public int nearMisses, bottoms, powerUpsTaken;
         public Flavour flavour;
+
+        // Golden Rush
+        public int rushMeter;
+        public float rushT;
+        public int rushes, smashed;
+        public float lastSmashX, lastSmashY;
+        public ObstacleKind lastSmashKind;
+
+        // Cherry Wave and sticker counts
+        public int goldenTaken, shieldSaves, lowAirSurfaces;
+        public float lastGoldX, lastGoldY;
+        int nextWave;
 
         public RunnerEvents runnerEvents; // collected since ClearEvents
         public RunEvents runEvents;
@@ -109,19 +126,32 @@ namespace WobbleRun.Rules
             }
             if (magnetT > 0f) { magnetT -= dt; if (magnetT <= 0f) { magnetT = 0f; runEvents |= RunEvents.PowerEnded; } }
             if (shieldGraceT > 0f) shieldGraceT -= dt;
+            if (rushT > 0f)
+            {
+                runner.air = p.airMax;
+                rushT -= dt;
+                if (rushT <= 0f)
+                {
+                    rushT = 0f;
+                    if (shieldGraceT < t.rushGrace) shieldGraceT = t.rushGrace;
+                    runEvents |= RunEvents.RushEnded;
+                }
+            }
 
             var ev = runner.Step(down, dt, p);
             runnerEvents |= ev;
 
             if ((ev & RunnerEvents.Stuck) != 0) spoon.OnStuck(t);
             if ((ev & RunnerEvents.BackFromBottom) != 0) { bottoms++; AddBonus(t.pointsBottom, x, p.surfaceY); }
-            if ((ev & RunnerEvents.LowAirSurface) != 0) AddBonus(t.pointsLowAir, x, p.surfaceY + 0.5f);
+            if ((ev & RunnerEvents.LowAirSurface) != 0) { lowAirSurfaces++; AddBonus(t.pointsLowAir, x, p.surfaceY + 0.5f); }
 
             x += t.SpeedAt(x) * dt;
             time += dt;
             var f = Flavours.At(x, t);
             if (f != flavour) { flavour = f; runEvents |= RunEvents.FlavourChanged; }
             course.EnsureUntil(x + 80f);
+            var waves = course.waves;
+            if (nextWave < waves.Count && x >= waves[nextWave].from - t.waveWarn) { nextWave++; runEvents |= RunEvents.Wave; }
 
             if (spoon.Step(dt, t)) { End(EndReason.Spoon); return; }
             if ((ev & RunnerEvents.AirOut) != 0) { End(EndReason.Air); return; }
@@ -160,16 +190,28 @@ namespace WobbleRun.Rules
                 if (c < 0f && shieldGraceT > 0f) { o.shielded = true; list[i] = o; continue; }
                 if (c < 0f)
                 {
+                    if (rushT > 0f)
+                    {
+                        o.broken = true;
+                        list[i] = o;
+                        smashed++;
+                        lastSmashX = o.x; lastSmashY = runner.y; lastSmashKind = o.kind;
+                        AddBonus(t.pointsSmash, o.x, runner.y + 1f);
+                        runEvents |= RunEvents.Smash;
+                        continue;
+                    }
                     if (o.kind == ObstacleKind.Biscuit && o.thin && character.breaksThinBiscuits)
                     {
                         o.broken = true;
                         list[i] = o;
+                        smashed++;
                         lastBrokenX = o.x;
                         runEvents |= RunEvents.BrokeBiscuit;
                         continue;
                     }
                     if (shield)
                     {
+                        shieldSaves++;
                         shield = false;
                         shieldGraceT = t.shieldGrace;
                         o.shielded = true;
@@ -210,9 +252,20 @@ namespace WobbleRun.Rules
                     c.taken = true;
                     c.takenAt = time;
                     list[i] = c;
+                    if (c.golden)
+                    {
+                        cherriesTaken += t.goldenCherries;
+                        goldenTaken++;
+                        lastGoldX = c.x; lastGoldY = c.y;
+                        AddBonus(t.pointsGolden, c.x, c.y + 0.5f);
+                        runEvents |= RunEvents.Golden;
+                        AddRush(t.rushPerGolden);
+                        continue;
+                    }
                     cherriesTaken++;
                     bonusPoints += t.pointsCherry;
                     runEvents |= RunEvents.Cherry;
+                    AddRush(t.rushPerCherry);
                 }
             }
         }
@@ -266,7 +319,31 @@ namespace WobbleRun.Rules
             AddBonus(t.pointsNearMiss * mul, x, runner.y + 1f);
             runEvents |= RunEvents.NearMiss;
             if (combo >= 2) runEvents |= RunEvents.Combo;
+            AddRush(t.rushPerNearMiss);
         }
+
+        /// <summary>Fills the gold bar. When it is full, the Golden Rush starts. Public for tests.</summary>
+        public void AddRush(int n)
+        {
+            if (rushT > 0f || n <= 0 || t.rushNeed <= 0) return;
+            rushMeter += n;
+            if (rushMeter >= t.rushNeed) StartRush();
+        }
+
+        /// <summary>Golden Rush: for a while she smashes everything she touches, air stays full, the spoon goes back.</summary>
+        public void StartRush()
+        {
+            rushMeter = 0;
+            rushT = t.rushTime;
+            rushes++;
+            spoon.distance = t.spoonStart;
+            spoon.sinceStuck = 0f;
+            runner.air = p.airMax;
+            runEvents |= RunEvents.Rush;
+        }
+
+        /// <summary>The gold bar: fills up before the rush, empties during it.</summary>
+        public float RushFill => rushT > 0f ? rushT / t.rushTime : (t.rushNeed > 0 ? rushMeter / (float)t.rushNeed : 0f);
 
         public int ComboMul => combo < 1 ? 1 : (combo < t.comboMax ? combo : t.comboMax);
 

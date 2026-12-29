@@ -26,6 +26,7 @@ namespace WobbleRun
         public int nextMission = 3;
         public int missionsDone;
         public long xp; // all score ever, for the chef level
+        public int stickerMask; // one bit for each sticker in the book
 
         public bool IsUnlocked(int id) => (unlockedMask & (1 << id)) != 0;
     }

@@ -103,6 +103,30 @@ namespace WobbleRun.Rules
         // Bowls: the custard changes flavour every this many metres
         public float flavourEvery = 1000f;
 
+        // Golden Rush: cherries and near misses fill the gold bar; when it is full she smashes through everything
+        public int rushNeed = 40;
+        public int rushPerCherry = 1;
+        public int rushPerNearMiss = 3;
+        public int rushPerGolden = 10;
+        public float rushTime = 5f;
+        public float rushGrace = 0.75f;    // after the rush, nothing can hit her for this long
+        public int pointsSmash = 20;
+
+        // Cherry Wave: a stretch with no obstacles and a wave of cherries to dive for
+        public float waveFirst = 150f;
+        public float waveEvery = 250f;
+        public float waveLead = 1.2f;      // seconds of plain custard before the first dip
+        public int waveDips = 3;
+        public float waveDepth = -1.8f;    // her centre at the bottom of a dip
+        public float waveDeepDepth = -2.8f; // the middle dip goes deeper, down to the golden cherry
+        public float waveCherryStep = 2f;  // metres between cherries in the wave
+        public float waveWarn = 12f;       // the banner shows this many metres before the wave
+        public int pointsGolden = 50;
+        public int goldenCherries = 10;    // a golden cherry counts as this many cherries
+
+        // Sticker book
+        public int stickerReward = 20;     // cherries for each new sticker
+
         public TuningData Clone() => (TuningData)MemberwiseClone();
 
         public float SpeedAt(float distance)

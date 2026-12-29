@@ -16,7 +16,8 @@ namespace WobbleRun
         public static Sprite ChickenStomp, ChickenSink, ChickenRise, ChickenStuck;
         public static Sprite Biscuit, Ladle, Raisins, Strawberry, Whisk, Spoon, HardCustard, Cherry, Bubble, Drop;
         public static Sprite White, Circle, SoftCircle, RoundFill, RoundLine, Triangle, Gear, Tile, Crack, Ring;
-        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll;
+        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll, StickerIcon, GoldenCherry, ChocoBowl, JellyBowl;
+        public static readonly Color Gold = Hex(0xFFC21F);
         public static Sprite[] Powers;
         public static Material Unlit;
 
@@ -100,6 +101,51 @@ namespace WobbleRun
                 return line ? Hex(0xC9A46A) : Cream;
             }, 128f);
             Powers = new[] { Shield, AirBottle, Magnet };
+            // Golden cherry: two round gold berries, brown stems and a green leaf.
+            Color stem = Hex(0x8B5A2B), leaf = Hex(0x6CC24A), goldDark = Hex(0xE89B0C), goldLight = Hex(0xFFF6C8);
+            GoldenCherry = Shape(128, (x, y) => Mathf.Min(Mathf.Min(Dist(x, y, 44, 40) - 27f, Dist(x, y, 86, 36) - 25f),
+                    Mathf.Min(Mathf.Min(Seg(x, y, 48, 62, 72, 106, 4f), Seg(x, y, 84, 56, 72, 106, 4f)), Dist(x, y, 88, 108) - 12f)),
+                (x, y) =>
+                {
+                    if (Dist(x, y, 88, 108) <= 12.5f) return leaf;
+                    bool inBerry = Dist(x, y, 44, 40) <= 27.5f || Dist(x, y, 86, 36) <= 25.5f;
+                    if (!inBerry) return stem;
+                    if (Dist(x, y, 34, 50) < 7f || Dist(x, y, 77, 45) < 6f) return goldLight;
+                    return y < 26 ? goldDark : Gold;
+                }, 110f);
+            ChocoBowl = MakeBowl(Hex(0x9A5A2E), Hex(0xC98A55));
+            JellyBowl = MakeBowl(Hex(0xFF5C8A), Hex(0xFFA3BE));
+            // Sticker book button: a cream sticker with a red heart and a peeled corner.
+            StickerIcon = Shape(128, (x, y) => Mathf.Max(RoundBox(x, y, 64, 64, 50, 50, 14), 52f - (x + y)),
+                (x, y) =>
+                {
+                    float hx = (x - 66f) / 30f, hy = (y - 60f) / 30f;
+                    float h = hx * hx + hy * hy - 1f;
+                    if (h * h * h - hx * hx * hy * hy * hy <= 0f) return Boot;
+                    if (x + y < 70f) return Hex(0xE8D5A8);
+                    return Cream;
+                }, 128f);
+        }
+
+        /// <summary>A small bowl of dessert with a cherry on top, for the sticker book.</summary>
+        static Sprite MakeBowl(Color dessert, Color shine)
+        {
+            return Shape(128, (x, y) => Mathf.Min(Mathf.Min(Mathf.Max(Dist(x, y, 64, 70) - 54f, y - 70f),
+                    Mathf.Max(Dist((x - 64f) / 46f * 30f + 64f, y, 64, 70) - 30f, 70f - y - 2f)), Dist(x, y, 64, 104) - 11f),
+                (x, y) =>
+                {
+                    if (Dist(x, y, 64, 104) <= 11.5f) return Dist(x, y, 60, 108) < 3.5f ? Color.white : Boot;
+                    if (y < 70f) return y > 62f ? Color.white : Teal;
+                    return Dist(x, y, 46, 84) < 8f ? shine : dessert;
+                }, 128f);
+        }
+
+        static float Seg(float px, float py, float ax, float ay, float bx, float by, float r)
+        {
+            float vx = bx - ax, vy = by - ay, wx = px - ax, wy = py - ay;
+            float k = Mathf.Clamp01((wx * vx + wy * vy) / (vx * vx + vy * vy));
+            float dx = wx - vx * k, dy = wy - vy * k;
+            return Mathf.Sqrt(dx * dx + dy * dy) - r;
         }
 
         static Vector2[] StarPts(float cx, float cy, float r1, float r0)

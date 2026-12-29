@@ -101,6 +101,23 @@ One power-up comes every 6 to 10 obstacles, after 60 m. It sits 1.75 m in front 
 | Air bottle | Air stays full for 4 s. |
 | Magnet | For 6 s she picks up cherries up to 3.5 m away. |
 
+## Golden Rush
+
+- A gold bar on the screen fills up: +1 for each cherry, +3 for each near miss, +10 for a golden cherry. It is full at 40.
+- When it is full, the Golden Rush starts at once and lasts 5 s. She shines gold and looks a little bigger.
+  - Anything she touches is smashed (+20 points each). Smashed things do not count for the combo.
+  - Air stays full. The spoon goes back to 8 m.
+- The bar does not fill during the rush. After it, 0.75 s where nothing can hit her, so she is never caught by surprise. She blinks during that time.
+- The music plays a little faster during the rush.
+
+## Cherry Wave
+
+- At 150 m, then every 250 m (400, 650, 900 ...), right after the next obstacle, comes a stretch with no obstacles.
+- Cherries mark a wave: she sinks, swims up, pops out, three times. The middle dip goes deeper, and at its bottom is a golden cherry: 50 points and worth 10 cherries.
+- The robot plays every wave while the course is made, so it can always be followed. If cold custard is coming, the dips are made shallower, because she is slower there and could run out of air.
+- A banner, "Cherry Wave!", shows 12 m before it starts.
+- Waves use no random numbers: the obstacles after a wave are the same as without it, only later.
+
 ## Bowls
 
 The rules never change, but the look does: every 1,000 m the bowl changes from custard to chocolate pudding, then strawberry jelly, then back to custard. Each has its own warm, hot and cold colours. Hard custard stays pale and cracked in every bowl.
@@ -108,9 +125,26 @@ The rules never change, but the look does: every 1,000 m the bowl changes from c
 ## Reasons to play again
 
 - **Best flag:** a flag stands where her longest run ended. Passing it shows "Farther than ever!"
-- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
+- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses", "Fill the Golden Rush"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
+- **Sticker book:** 16 stickers, each earned once by doing something in one run. Each new sticker gives 20 cherries. Nothing is random: the same deed always gives the same sticker, so it is not a loot box. The book shows the missing stickers as dark shapes with their goal.
+
+  | Sticker | Goal |
+  | --- | --- |
+  | Chicken, strawberry, flag | Run 100 m, 300 m, 600 m |
+  | Chocolate bowl, jelly bowl | Reach 1,000 m, 2,000 m |
+  | Cherry | Grab 40 cherries in one run |
+  | Golden cherry | Grab a golden cherry |
+  | Star | Fill the Golden Rush |
+  | Biscuit | Smash 5 things in one run |
+  | Whisk | Make a x3 combo |
+  | Raisins | Touch the bottom 5 times in one run |
+  | Shield | Get saved by the shield |
+  | Air bottle | Pick up 3 power-ups in one run |
+  | Bubble | Come up with almost no air |
+  | Ladle, spoon | Score 1,000, 2,500 in one run |
+
 - **Chef level:** every point of score fills the chef level bar. Level 1 needs 400 points, and each level needs 200 more than the last. Each new level gives 30 cherries, then 5 more per level, up to 80.
-- **Game over** shows finished missions, the level bar filling, and either how close she came to her best run or how far she got on the next mission.
+- **Game over** shows finished missions, new stickers, the level bar filling, and either how close she came to her best run or how far she got on the next mission.
 - No daily streaks or other timers: nothing punishes a child for not playing.
 
 ## Daily Bowl

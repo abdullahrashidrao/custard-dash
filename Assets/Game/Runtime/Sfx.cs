@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WobbleRun
 {
-    public enum Snd { Stomp, Gulp, Crack, Pop, Cherry, Heart, Bonk, Splash, Bonus, Click, Scoop, Crumble, Power, Mission, ShieldPop }
+    public enum Snd { Stomp, Gulp, Crack, Pop, Cherry, Heart, Bonk, Splash, Bonus, Click, Scoop, Crumble, Power, Mission, ShieldPop, Rush }
 
     /// <summary>Sounds made in code at start-up, plus a small music loop that goes muffled under the custard.</summary>
     public class Sfx : MonoBehaviour
@@ -20,7 +20,7 @@ namespace WobbleRun
 
         public void Init()
         {
-            clips = new AudioClip[15];
+            clips = new AudioClip[16];
             clips[(int)Snd.Stomp] = Make("stomp", 0.18f, (t, n) => Mathf.Sin(2 * Mathf.PI * Mathf.Lerp(95f, 45f, t / 0.18f) * t) * Env(t, 0.003f, 0.16f) * 0.9f + n * Env(t, 0.001f, 0.02f) * 0.4f);
             clips[(int)Snd.Gulp] = Make("gulp", 0.22f, (t, n) => Mathf.Sin(2 * Mathf.PI * (330f - 900f * t) * t) * Env(t, 0.01f, 0.2f) * 0.6f);
             clips[(int)Snd.Crack] = Make("crack", 0.16f, (t, n) => n * Env(t, 0.001f, 0.15f) * (0.5f + 0.5f * Mathf.Sign(Mathf.Sin(t * 900f))) * 0.7f);
@@ -35,6 +35,13 @@ namespace WobbleRun
             clips[(int)Snd.Power] = Make("power", 0.4f, (t, n) => Mathf.Sin(2 * Mathf.PI * (523f * Mathf.Pow(2f, Mathf.Floor(t / 0.08f) * 4f / 12f)) * t) * Env(t, 0.002f, 0.38f) * 0.32f);
             clips[(int)Snd.Mission] = Make("mission", 0.7f, (t, n) => (Mathf.Sin(2 * Mathf.PI * (t < 0.12f ? 659f : (t < 0.24f ? 784f : 1047f)) * t) + 0.4f * Mathf.Sin(2 * Mathf.PI * 523f * t)) * Env(t, 0.003f, 0.68f) * 0.25f);
             clips[(int)Snd.ShieldPop] = Make("shieldpop", 0.3f, (t, n) => (Mathf.Sin(2 * Mathf.PI * (900f - 1800f * t) * t) * 0.5f + n * 0.35f * Env(t, 0.001f, 0.05f)) * Env(t, 0.002f, 0.28f));
+            // Golden Rush: a quick rising run of notes with a shimmer on top.
+            clips[(int)Snd.Rush] = Make("rush", 0.9f, (t, n) =>
+            {
+                float step = Mathf.Min(Mathf.Floor(t / 0.07f), 7f);
+                float f = 392f * Mathf.Pow(2f, step * 2f / 12f + (step >= 4f ? 0.25f : 0f));
+                return (Mathf.Sin(2 * Mathf.PI * f * t) * 0.5f + Mathf.Sin(2 * Mathf.PI * f * 2f * t) * 0.18f + Square(f * 0.5f * t) * 0.08f) * Env(t, 0.003f, 0.88f) * 0.45f;
+            });
             clips[(int)Snd.Crumble] = Make("crumble", 0.3f, (t, n) => n * Env(t, 0.002f, 0.28f) * (Mathf.Sin(t * 300f) > 0.3f ? 0.6f : 0.15f));
 
             voices = new AudioSource[8];
@@ -62,6 +69,7 @@ namespace WobbleRun
         }
 
         public void SetMusic(bool on) { musicOn = on; music.mute = !on; }
+        public void SetPitch(float pitch) { if (music != null) music.pitch = pitch; }
 
         public void Play(Snd s, float pitchJitter = 0f, float volume = 1f)
         {

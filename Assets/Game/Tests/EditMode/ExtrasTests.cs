@@ -220,7 +220,7 @@ namespace WobbleRun.Tests
         public void MissionsGetHarderButStayFair()
         {
             var t = new TuningData();
-            var last = new int[7];
+            var last = new int[8];
             for (int n = 0; n < 300; n++)
             {
                 var m = Missions.Make(n, t);

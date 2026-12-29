@@ -65,6 +65,36 @@ namespace WobbleRun
             "Touch the bottom {0} times",
             "Score {0}",
             "Make a x{0} combo",
+            "Fill the Golden Rush {0} times",
+        };
+        public const string MissionOneRush = "Fill the Golden Rush";
+        public const string Rush = "GOLDEN RUSH!";
+        public const string Wave = "Cherry Wave!";
+        public const string Golden = "Golden cherry! +{0}";
+        public const string Stickers = "Stickers";
+        public const string StickerBook = "Sticker book";
+        public const string StickerCount = "{0} of {1} stickers. Each new one gives +{2} cherries!";
+        public const string StickerNew = "New sticker! +{0}";
+        public const string StickerGot = "New sticker: {0}!";
+        public const string StickersGot = "{0} new stickers!";
+        public static readonly string[] StickerLines =
+        {
+            "Run {0} m",
+            "Run {0} m",
+            "Run {0} m",
+            "Reach the chocolate bowl",
+            "Reach the jelly bowl",
+            "Grab {0} cherries in one run",
+            "Grab a golden cherry",
+            "Fill the Golden Rush",
+            "Smash {0} things in one run",
+            "Make a x{0} combo",
+            "Touch the bottom {0} times in one run",
+            "Get saved by the shield",
+            "Pick up {0} power-ups in one run",
+            "Come up with almost no air",
+            "Score {0} in one run",
+            "Score {0} in one run",
         };
         public const string Level = "Chef level {0}";
         public const string LevelUp = "Level up! +{0} cherries";

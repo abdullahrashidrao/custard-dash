@@ -32,8 +32,9 @@ namespace WobbleRun
         public SpriteRenderer chicken;
         SpriteRenderer stuckBlock, spoon, spoonShadow;
         readonly SpriteRenderer[] bubbles = new SpriteRenderer[3];
-        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers;
-        SpriteRenderer shieldBubble, magnetRing, flagPole, flagCloth;
+        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers, goldens;
+        SpriteRenderer shieldBubble, magnetRing, flagPole, flagCloth, rushGlow;
+        float rushK, sparkT;
         public float bestX; // where the best run ended; 0 hides the flag
         SpriteRenderer[] plates = new SpriteRenderer[6];
         float[] plateX = new float[6], plateT = new float[6];
@@ -91,6 +92,20 @@ namespace WobbleRun
                 return root;
             });
             cherries = new Pool(() => Art.NewSprite("Cherry", transform, Art.Cherry, 5).transform);
+            goldens = new Pool(() =>
+            {
+                var root = new GameObject("GoldenCherry").transform; root.SetParent(transform, false);
+                var halo = Art.NewSprite("Halo", root, Art.SoftCircle, 5, new Color(1f, 0.85f, 0.3f, 0.85f));
+                halo.transform.localScale = Vector3.one * 2.8f;
+                var c = Art.NewSprite("Cherry", root, Art.GoldenCherry, 6);
+                c.transform.localScale = Vector3.one * 1.5f;
+                var shine = Art.NewSprite("Shine", root, Art.Circle, 7, new Color(1f, 1f, 1f, 0.9f));
+                shine.transform.localPosition = new Vector3(-0.5f, 0.45f, 0f);
+                shine.transform.localScale = Vector3.one * 0.1f;
+                return root;
+            });
+            rushGlow = Art.NewSprite("RushGlow", transform, Art.SoftCircle, 9, new Color(1f, 0.82f, 0.2f, 0.6f));
+            rushGlow.gameObject.SetActive(false);
             powers = new Pool(() =>
             {
                 var root = new GameObject("PowerUp").transform; root.SetParent(transform, false);
@@ -137,6 +152,8 @@ namespace WobbleRun
             hitFlash = 0f;
             shieldBubble.gameObject.SetActive(false);
             magnetRing.gameObject.SetActive(false);
+            rushGlow.gameObject.SetActive(false);
+            rushK = 0f;
             chicken.transform.rotation = Quaternion.identity;
             chicken.transform.localScale = Vector3.one;
             visualY = T.topY;
@@ -210,10 +227,33 @@ namespace WobbleRun
             squash = Mathf.MoveTowards(squash, 0f, dt * 5f);
             float sq = tuning.stompKick > 0f ? squash : 0f;
             float stretch = (r.mode == RunnerMode.Under && !r.rising && r.y > p.deepY + 0.1f) ? 0.06f : 0f;
-            chicken.transform.localScale = new Vector3(1f + sq * 0.18f - stretch, 1f - sq * 0.15f + stretch * 1.5f, 1f);
+            // Golden Rush: she grows a little, shines gold and leaves sparkles. It flickers as it runs out.
+            bool rushing = run.rushT > 0f;
+            rushK = Mathf.MoveTowards(rushK, rushing ? 1f : 0f, dt * 4f);
+            float grow = 1f + 0.25f * rushK;
+            chicken.transform.localScale = new Vector3(1f + sq * 0.18f - stretch, 1f - sq * 0.15f + stretch * 1.5f, 1f) * grow;
             chicken.transform.rotation = Quaternion.Euler(0, 0, r.mode == RunnerMode.Under ? (r.rising ? 12f : -10f) : 0f);
             hitFlash = Mathf.MoveTowards(hitFlash, 0f, dt * 3f);
-            chicken.color = Color.Lerp(chickenTint, Color.red, hitFlash);
+            Color tint = chickenTint;
+            if (rushK > 0f)
+            {
+                float shine = 0.5f + 0.5f * Mathf.Sin(Time.time * 18f);
+                tint = Color.Lerp(chickenTint, Color.Lerp(Art.Gold, Color.white, 0.35f * shine), rushK);
+                if (rushing && run.rushT < 1f && Mathf.Repeat(Time.time * 8f, 1f) < 0.4f) tint = chickenTint;
+            }
+            tint = Color.Lerp(tint, Color.red, hitFlash);
+            // Short blink after the rush or a shield pop: nothing can hit her yet.
+            if (!rushing && run.shieldGraceT > 0f && Mathf.Repeat(Time.time * 12f, 1f) < 0.5f) tint.a = 0.45f;
+            chicken.color = tint;
+            bool glow = rushK > 0.01f;
+            if (rushGlow.gameObject.activeSelf != glow) rushGlow.gameObject.SetActive(glow);
+            if (glow)
+            {
+                rushGlow.transform.position = new Vector3(x, visualY, 0f);
+                rushGlow.transform.localScale = Vector3.one * (3.4f + 0.3f * Mathf.Sin(Time.time * 10f)) * rushK;
+                sparkT -= dt;
+                if (rushing && sparkT <= 0f) { sparkT = 0.04f; Float(x - 0.7f, visualY, 1, Art.Gold, 0.8f); }
+            }
 
             // Stuck block: pale and cracked, the same picture as stomped custard.
             bool stuck = r.mode == RunnerMode.Stuck;
@@ -255,11 +295,11 @@ namespace WobbleRun
                 var o = obs[i];
                 if (o.Right < camLeft - 2f) continue;
                 if (o.Left > camRight + 2f) break;
+                if (o.broken) continue; // smashed by the sumo or in the Golden Rush
                 switch (o.kind)
                 {
                     case ObstacleKind.Biscuit:
                     {
-                        if (o.broken) break;
                         var t = biscuits.Next();
                         t.position = new Vector3(o.x, T.biscuitBottom, 0f);
                         var crack = t.GetChild(2).gameObject;
@@ -285,14 +325,15 @@ namespace WobbleRun
             biscuits.End(); ladles.End(); raisins.End(); berries.End(); whisks.End();
 
             // Cherries. Taken ones fly to her for a moment (far ones too, with the magnet).
-            cherries.Begin();
+            cherries.Begin(); goldens.Begin();
             var ch = run.course.cherries;
             for (int i = 0; i < ch.Count; i++)
             {
                 var c = ch[i];
                 if (c.x < camLeft - 1f) continue;
                 if (c.x > camRight + 1f) break;
-                var t = cherries.Next();
+                var t = c.golden ? goldens.Next() : cherries.Next();
+                if (c.golden && !c.taken) t.GetChild(0).localScale = Vector3.one * 2.8f * (1f + 0.15f * Mathf.Sin(Time.time * 7f));
                 var home = new Vector3(c.x, c.y + Mathf.Sin(Time.time * 4f + c.x) * 0.07f, 0f);
                 if (c.taken)
                 {
@@ -303,7 +344,7 @@ namespace WobbleRun
                 }
                 else { t.position = home; t.localScale = Vector3.one; }
             }
-            cherries.End();
+            cherries.End(); goldens.End();
 
             // Power-ups: a glowing badge that bobs.
             powers.Begin();
@@ -393,6 +434,8 @@ namespace WobbleRun
             var tr = chicken.transform;
             if (shieldBubble.gameObject.activeSelf) shieldBubble.gameObject.SetActive(false);
             if (magnetRing.gameObject.activeSelf) magnetRing.gameObject.SetActive(false);
+            if (rushGlow.gameObject.activeSelf) rushGlow.gameObject.SetActive(false);
+            chicken.color = chickenTint;
             switch (why)
             {
                 case EndReason.Air:

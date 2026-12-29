@@ -24,7 +24,14 @@ namespace WobbleRun.Rules
         }
     }
 
-    public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo }
+    /// <summary>A Cherry Wave: no obstacles from "from" to "to", a wave of cherries and one golden cherry.</summary>
+    public struct Wave
+    {
+        public float from, to;
+        public float goldX, goldY;
+    }
+
+    public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo, Rush }
 
     /// <summary>A goal for one run. Finishing it gives cherries and a new goal. No timers.</summary>
     public struct Mission
@@ -41,7 +48,7 @@ namespace WobbleRun.Rules
         static readonly MissionKind[] Order =
         {
             MissionKind.Distance, MissionKind.Cherries, MissionKind.NearMisses, MissionKind.PowerUps,
-            MissionKind.Bottoms, MissionKind.Score, MissionKind.Combo,
+            MissionKind.Bottoms, MissionKind.Score, MissionKind.Combo, MissionKind.Rush,
         };
 
         /// <summary>Mission number n. The same number is always the same mission. They get harder slowly.</summary>
@@ -59,6 +66,7 @@ namespace WobbleRun.Rules
                 case MissionKind.PowerUps: target = Cap(1 + level, 6); break;
                 case MissionKind.Bottoms: target = Cap(2 + 2 * level, 16); break;
                 case MissionKind.Score: target = Cap(300 + 300 * level, 5000); break;
+                case MissionKind.Rush: target = Cap(1 + level, 4); break;
                 default: target = Cap(2 + level, t.comboMax); break;
             }
             return new Mission { number = n, kind = kind, target = target, reward = 25 + 10 * Cap(level, 5) };
@@ -74,6 +82,7 @@ namespace WobbleRun.Rules
                 case MissionKind.PowerUps: return run.powerUpsTaken;
                 case MissionKind.Bottoms: return run.bottoms;
                 case MissionKind.Score: return run.Score;
+                case MissionKind.Rush: return run.rushes;
                 default: return run.bestCombo;
             }
         }
@@ -109,5 +118,64 @@ namespace WobbleRun.Rules
             int r = t.levelReward + t.levelRewardStep * (newLevel - 2);
             return r > t.levelRewardMax ? t.levelRewardMax : (r < t.levelReward ? t.levelReward : r);
         }
+    }
+
+    public enum StickerStat { Metres, Bowl, Cherries, Golden, Rushes, Smashed, Combo, Bottoms, ShieldSaves, PowerUps, LowAir, Score }
+
+    public struct StickerGoal
+    {
+        public StickerStat stat;
+        public int target;
+        public StickerGoal(StickerStat s, int t) { stat = s; target = t; }
+    }
+
+    /// <summary>
+    /// The sticker book: each sticker is earned once, ever, by doing something in one run.
+    /// Nothing is random: the same deed always gives the same sticker.
+    /// </summary>
+    public static class Stickers
+    {
+        public static readonly StickerGoal[] Goals =
+        {
+            new StickerGoal(StickerStat.Metres, 100),
+            new StickerGoal(StickerStat.Metres, 300),
+            new StickerGoal(StickerStat.Metres, 600),
+            new StickerGoal(StickerStat.Bowl, 1),      // the chocolate bowl
+            new StickerGoal(StickerStat.Bowl, 2),      // the jelly bowl
+            new StickerGoal(StickerStat.Cherries, 40),
+            new StickerGoal(StickerStat.Golden, 1),
+            new StickerGoal(StickerStat.Rushes, 1),
+            new StickerGoal(StickerStat.Smashed, 5),
+            new StickerGoal(StickerStat.Combo, 3),
+            new StickerGoal(StickerStat.Bottoms, 5),
+            new StickerGoal(StickerStat.ShieldSaves, 1),
+            new StickerGoal(StickerStat.PowerUps, 3),
+            new StickerGoal(StickerStat.LowAir, 1),
+            new StickerGoal(StickerStat.Score, 1000),
+            new StickerGoal(StickerStat.Score, 2500),
+        };
+
+        public static int Count => Goals.Length;
+
+        public static int Read(StickerStat s, RunSim r)
+        {
+            switch (s)
+            {
+                case StickerStat.Metres: return r.Metres;
+                case StickerStat.Bowl: return r.t.flavourEvery > 0f ? (int)(r.x / r.t.flavourEvery) : 0;
+                case StickerStat.Cherries: return r.cherriesTaken;
+                case StickerStat.Golden: return r.goldenTaken;
+                case StickerStat.Rushes: return r.rushes;
+                case StickerStat.Smashed: return r.smashed;
+                case StickerStat.Combo: return r.bestCombo;
+                case StickerStat.Bottoms: return r.bottoms;
+                case StickerStat.ShieldSaves: return r.shieldSaves;
+                case StickerStat.PowerUps: return r.powerUpsTaken;
+                case StickerStat.LowAir: return r.lowAirSurfaces;
+                default: return r.Score;
+            }
+        }
+
+        public static bool Earned(int i, RunSim r) => Read(Goals[i].stat, r) >= Goals[i].target;
     }
 }

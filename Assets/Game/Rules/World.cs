@@ -142,6 +142,7 @@ namespace WobbleRun.Rules
         public float x, y;
         public bool taken;
         public float takenAt; // run time, so the picture can fly to her
+        public bool golden;   // the big one at the bottom of a Cherry Wave
     }
 
     public struct Spoon

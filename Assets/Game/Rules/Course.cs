@@ -17,16 +17,21 @@ namespace WobbleRun.Rules
         public readonly List<Obstacle> obstacles = new List<Obstacle>(512);
         public readonly List<Cherry> cherries = new List<Cherry>(2048);
         public readonly List<PowerUp> powerUps = new List<PowerUp>(64);
+        public readonly List<Wave> waves = new List<Wave>(16);
 
         // Stats for tests.
         public int rerolls;
         public int skips;
         public readonly int[] failsByKind = new int[5];
         public readonly int[] failsByReason = new int[6];
+        public int waveFails;
+        public Robot.Fail lastWaveFail;
+        public float lastWaveFailX;
 
         Rng rng;
         Rng powerRng; // its own stream, so power-ups never change which obstacles come
         int powerCountdown;
+        float nextWaveAt;
         Robot.State snap;
         float lastRight;
         ObstacleKind lastKind;
@@ -48,6 +53,7 @@ namespace WobbleRun.Rules
             powerCountdown = powerRng.Range(t.powerEveryMin, t.powerEveryMax + 1);
             snap = Robot.State.Begin(t, robotCharacter);
             lastRight = 0f;
+            nextWaveAt = t.waveFirst > 0f ? t.waveFirst : float.MaxValue;
         }
 
         public void EnsureUntil(float x)
@@ -58,6 +64,11 @@ namespace WobbleRun.Rules
 
         void AddNext()
         {
+            if (lastRight >= nextWaveAt)
+            {
+                nextWaveAt = t.waveEvery > 0f ? nextWaveAt + t.waveEvery : float.MaxValue;
+                if (AddWave()) return;
+            }
             float extraGap = 0f;
             for (int attempt = 0; attempt < 8; attempt++)
             {
@@ -120,6 +131,51 @@ namespace WobbleRun.Rules
             if (Zones.At(d, t) == Zone.Cold) gap /= t.coldGap;
             gap += extraGap;
             return lastRight + gap * t.SpeedAt(d);
+        }
+
+        /// <summary>
+        /// A Cherry Wave: a stretch with no obstacles. The robot dives three times (the middle dive deeper)
+        /// and cherries mark its path, with a golden cherry at the bottom of the deep dive.
+        /// It uses no random numbers, so the obstacles after it are the same as without it, just later.
+        /// </summary>
+        bool AddWave()
+        {
+            var s = snap;
+            float from = lastRight + t.waveLead * t.SpeedAt(lastRight);
+            Robot.Cruise(ref s, from, t, robotCharacter);
+            for (int k = 0; k < 160 && s.r.mode != RunnerMode.Top; k++) Robot.Cruise(ref s, s.x + 0.5f, t, robotCharacter);
+            if (s.r.mode != RunnerMode.Top) { waveFails++; lastWaveFail = Robot.Fail.TooLong; lastWaveFailX = s.x; return false; }
+            from = s.x;
+            pathX.Clear(); pathY.Clear();
+            if (!Robot.Dive(ref s, t, robotCharacter, pathX, pathY, out float goldX, out float goldY))
+            {
+                waveFails++; lastWaveFail = s.fail; lastWaveFailX = s.x;
+                return false;
+            }
+            float to = s.x + 0.5f * t.SpeedAt(s.x);
+
+            float step = t.waveCherryStep;
+            float nextX = from;
+            bool goldPlaced = false;
+            for (int j = 0; j < pathX.Count; j++)
+            {
+                float px = pathX[j];
+                if (!goldPlaced && px >= goldX)
+                {
+                    cherries.Add(new Cherry { x = goldX, y = goldY, golden = true });
+                    goldPlaced = true;
+                    nextX = goldX + step;
+                }
+                if (px < nextX) continue;
+                if (!goldPlaced && goldX - px < step * 0.75f) continue;
+                cherries.Add(new Cherry { x = px, y = pathY[j] });
+                nextX = px + step;
+            }
+            waves.Add(new Wave { from = from, to = to, goldX = goldX, goldY = goldY });
+            // The robot that checks the next obstacle starts from where it was, the same as a replay of the course.
+            lastRight = to;
+            hasLast = false;
+            return true;
         }
 
         void PlacePowerUp(in Obstacle o)
@@ -274,6 +330,76 @@ namespace WobbleRun.Rules
             down = want;
             breathing = s.breathing;
             return want;
+        }
+
+        /// <summary>
+        /// Plays a Cherry Wave: she sinks, swims up and pops out, waveDips times; the middle dip goes deeper.
+        /// lowX, lowY is the deepest point (normally the middle dip). False if she would get stuck or run short of air.
+        /// </summary>
+        public static bool Dive(ref State s, TuningData t, CharacterStats c, List<float> pathX, List<float> pathY, out float lowX, out float lowY)
+        {
+            int deepDip = t.waveDips / 2;
+            int dip = 0;
+            bool rising = false;
+            float target = float.NaN;
+            lowX = s.x; lowY = 99f;
+            float nextSample = s.x;
+            for (int i = 0; i < 60 * 60; i++)
+            {
+                var p = MoveParams.From(t, c, Zones.At(s.x, t));
+                float speed = t.SpeedAt(s.x);
+                bool want;
+                if (s.r.mode == RunnerMode.Top)
+                {
+                    if (rising) { rising = false; dip++; target = float.NaN; }
+                    if (dip >= t.waveDips) return true;
+                    want = false; // let her sink once the stomp or hop ends
+                }
+                else if (s.r.mode == RunnerMode.Under)
+                {
+                    if (float.IsNaN(target)) target = DipDepth(s, t, c, p, speed, dip == deepDip ? t.waveDeepDepth : t.waveDepth);
+                    if (!rising && s.r.y <= target) rising = true;
+                    want = rising; // hold all the way up, so it is never a tap
+                }
+                else want = false;
+
+                var ev = s.r.Step(want, Course.Dt, p);
+                s.down = want;
+                s.x += speed * Course.Dt;
+                s.time += Course.Dt;
+                if ((ev & RunnerEvents.Stuck) != 0) { s.fail = Fail.Stuck; return false; }
+                if (s.r.air < t.robotTime + 0.3f) { s.fail = Fail.Air; return false; }
+                if (s.r.y < lowY) { lowY = s.r.y; lowX = s.x; } // the golden cherry goes at the deepest point
+                if (pathX != null && s.x >= nextSample)
+                {
+                    pathX.Add(s.x); pathY.Add(s.r.y);
+                    nextSample = s.x + 0.25f;
+                }
+            }
+            s.fail = Fail.TooLong;
+            return false;
+        }
+
+        /// <summary>
+        /// How deep a wave dip may go. Custard that turns cold on the way makes her slower,
+        /// so the dip is made shallower when the air she has now would not be enough.
+        /// </summary>
+        static float DipDepth(in State s, TuningData t, CharacterStats c, in MoveParams p, float speed, float want)
+        {
+            float sink = p.sinkSpeed, rise = p.riseSpeed;
+            for (float a = 0f; a <= 4f; a += 0.5f)
+            {
+                var pn = MoveParams.From(t, c, Zones.At(s.x + a * speed, t));
+                if (pn.sinkSpeed < sink) sink = pn.sinkSpeed;
+                if (pn.riseSpeed < rise) rise = pn.riseSpeed;
+            }
+            // Time under: sink to the depth, wait for the hold to count (still sinking), swim back up.
+            float budget = s.r.air - p.tapLimit - t.robotTime - 0.5f - p.sinkSpeed * p.tapLimit / rise;
+            float maxDepth = budget / (1f / sink + 1f / rise);
+            float y = want;
+            if (p.surfaceY - y > maxDepth) y = p.surfaceY - maxDepth;
+            if (y < p.deepY + 0.05f) y = p.deepY + 0.05f;
+            return y;
         }
 
         /// <summary>Stays on top until x.</summary>

@@ -36,7 +36,18 @@ namespace WobbleRun
 
         // UI
         RectTransform canvasRect, safe;
-        GameObject home, hud, pausePanel, overPanel, charsPanel, settingsPanel, aboutPanel, adultPanel, breakPanel, tuningPanel, missionsPanel;
+        GameObject home, hud, pausePanel, overPanel, charsPanel, settingsPanel, aboutPanel, adultPanel, breakPanel, tuningPanel, missionsPanel, stickersPanel;
+        GameObject rushBar;
+        Image rushFill, rushIcon;
+        readonly Image[] stickerCells = new Image[16], stickerPics = new Image[16];
+        readonly Text[] stickerTexts = new Text[16];
+        Text stickerCountLabel;
+        readonly int[] newStickers = new int[16];
+        int newStickerCount;
+        string stickerBannerText, goldenText;
+        readonly string[] bannerQ = new string[6];
+        readonly Color[] bannerQC = new Color[6];
+        int bannerQn;
         Text hudMetres, hudBest, hudScore, hudCherries, zoneBanner, countdownText;
         Text overTitle, overScore, overBest, overStats, overTap, homeCherries, homeBest;
         Text hudCombo, missionBanner, overMissions, overLevel, homeLevel;
@@ -129,6 +140,12 @@ namespace WobbleRun
             passedBest = false;
             comboShown = -1;
             missionBannerT = 0f;
+            bannerQn = 0;
+            newStickerCount = 0;
+            stickerBannerText = string.Format(Words.StickerNew, R.stickerReward);
+            goldenText = string.Format(Words.Golden, R.goldenCherries);
+            rushBar.SetActive(true);
+            sfx.SetPitch(1f);
             missionBanner.gameObject.SetActive(false);
             for (int i = 0; i < 3; i++)
             {
@@ -208,6 +225,7 @@ namespace WobbleRun
                 if (run.over) { StartDying(); return; }
             }
             CheckMissions();
+            CheckStickers();
             if (!passedBest && world.bestX > 20f && run.x > world.bestX)
             {
                 passedBest = true;
@@ -277,7 +295,7 @@ namespace WobbleRun
             {
                 custard.SetLook(run.flavour, run.zone);
                 bg.SetFlavour(run.flavour);
-                zoneBanner.text = Words.FlavourNames[(int)run.flavour];
+                SetZoneText(Words.FlavourNames[(int)run.flavour]);
                 zoneBanner.color = run.flavour == Flavour.Chocolate ? Art.Hex(0xF2C79B) : (run.flavour == Flavour.Jelly ? Art.Hex(0xFFB3C8) : Art.Custard);
                 zoneBannerT = 3f;
                 sfx.Play(Snd.Mission, 0f, 0.8f);
@@ -292,13 +310,65 @@ namespace WobbleRun
                 var z = run.UpcomingZone;
                 if (z != Zone.Warm)
                 {
-                    zoneBanner.text = z == Zone.Hot ? Words.Hot : Words.Cold;
+                    SetZoneText(z == Zone.Hot ? Words.Hot : Words.Cold);
                     zoneBanner.color = z == Zone.Hot ? Art.Hex(0xFF7A3D) : Art.Hex(0x9FE3FF);
                     zoneBannerT = 2.5f;
                 }
             }
+            if ((re & RunEvents.Rush) != 0)
+            {
+                sfx.Play(Snd.Rush);
+                sfx.SetPitch(tuning.rushMusicPitch);
+                Haptics.Buzz(tuning.longBuzzMs);
+                SetZoneText(Words.Rush);
+                zoneBanner.color = Art.Gold;
+                zoneBannerT = 2f;
+                world.Splash(x, run.runner.y, 16, 6f, Art.Gold, true);
+                kick = tuning.stompKick * 2f;
+            }
+            if ((re & RunEvents.RushEnded) != 0) { sfx.SetPitch(1f); sfx.Play(Snd.Pop, 0f, 0.6f); }
+            if ((re & RunEvents.Smash) != 0)
+            {
+                sfx.Play(Snd.Crumble, 0.1f);
+                sfx.Play(Snd.Bonk, 0.15f, 0.5f);
+                Haptics.Buzz(tuning.shortBuzzMs * 2f);
+                world.Splash(run.lastSmashX, run.lastSmashY, 16, 7f, SmashColor(run.lastSmashKind));
+                kick = tuning.stompKick * 2f;
+            }
+            if ((re & RunEvents.Wave) != 0)
+            {
+                SetZoneText(Words.Wave);
+                zoneBanner.color = Art.Hex(0xFF8FA8);
+                zoneBannerT = 2.5f;
+                sfx.Play(Snd.Mission, 0f, 0.7f);
+            }
+            if ((re & RunEvents.Golden) != 0)
+            {
+                sfx.Play(Snd.Mission);
+                Haptics.Buzz(tuning.shortBuzzMs * 2f);
+                Popup(goldenText, new Vector3(run.lastGoldX, run.lastGoldY + 2.4f, 0f));
+                world.Splash(run.lastGoldX, run.lastGoldY, 14, 5f, Art.Gold, true);
+            }
             if ((re & RunEvents.ZoneChanged) != 0) custard.SetZone(run.zone);
             run.ClearEvents();
+        }
+
+        /// <summary>Big banner at the top. Long words get a smaller size, so it never covers the cherries or the gold bar.</summary>
+        void SetZoneText(string text)
+        {
+            zoneBanner.text = text;
+            zoneBanner.fontSize = Mathf.Clamp(Mathf.RoundToInt(620f / (text.Length * 0.62f)), 64, 110);
+        }
+
+        static Color SmashColor(ObstacleKind k)
+        {
+            switch (k)
+            {
+                case ObstacleKind.Biscuit: return Art.Hex(0xD9A35C);
+                case ObstacleKind.Strawberry: return Art.Boot;
+                case ObstacleKind.Raisins: return Art.Hex(0x7A3B22);
+                default: return Art.Hex(0xC9D2D6); // ladle and whisk
+            }
         }
 
         void TickAmbient(float dt)
@@ -334,6 +404,7 @@ namespace WobbleRun
             }
             sfx.SetScrape(0f);
             sfx.SetUnder(false, tuning.musicUnderCutoff);
+            sfx.SetPitch(1f);
             hand.gameObject.SetActive(false);
             RecordRun();
         }
@@ -393,6 +464,7 @@ namespace WobbleRun
             overMissions.text = OverMissionText();
             hudCombo.text = "";
             for (int i = 0; i < 3; i++) powerIcons[i].gameObject.SetActive(false);
+            rushBar.SetActive(false);
             if (!newBest && Save.data.bestMetres - run.Metres > 0 && Save.data.bestMetres - run.Metres <= Mathf.Max(60, Save.data.bestMetres / 4))
                 overBest.text = string.Format(Words.ToBest, Save.data.bestMetres - run.Metres);
             levelAnimT = 0f;
@@ -477,6 +549,24 @@ namespace WobbleRun
             SetPower(0, run.shield, 1f);
             SetPower(1, run.airBottleT > 0f, run.airBottleT / R.airBottleTime);
             SetPower(2, run.magnetT > 0f, run.magnetT / R.magnetTime);
+            rushFill.fillAmount = run.RushFill;
+            if (run.rushT > 0f)
+            {
+                float k = 0.5f + 0.5f * Mathf.Sin(Time.time * 14f);
+                rushFill.color = Color.Lerp(Art.Gold, Color.white, 0.5f * k);
+                rushIcon.rectTransform.localScale = Vector3.one * (1.1f + 0.15f * k);
+            }
+            else
+            {
+                rushFill.color = Art.Gold;
+                rushIcon.rectTransform.localScale = Vector3.one;
+            }
+            if (bannerQn > 0 && missionBannerT < 0.6f)
+            {
+                ShowBanner(bannerQ[0], bannerQC[0]);
+                for (int i = 1; i < bannerQn; i++) { bannerQ[i - 1] = bannerQ[i]; bannerQC[i - 1] = bannerQC[i]; }
+                bannerQn--;
+            }
             if (missionBannerT > 0f)
             {
                 missionBannerT -= dt;
@@ -541,7 +631,14 @@ namespace WobbleRun
             powerIcons[i].color = new Color(1, 1, 1, a);
         }
 
+        /// <summary>Shows a banner, or waits for the one on screen to finish first.</summary>
         void Banner(string text, Color c)
+        {
+            if (missionBannerT > 0.6f && bannerQn < bannerQ.Length) { bannerQ[bannerQn] = text; bannerQC[bannerQn] = c; bannerQn++; return; }
+            ShowBanner(text, c);
+        }
+
+        void ShowBanner(string text, Color c)
         {
             missionBanner.text = text;
             missionBanner.color = c;
@@ -567,13 +664,42 @@ namespace WobbleRun
             }
         }
 
-        string MissionLine(in Mission m) => m.kind == MissionKind.PowerUps && m.target == 1 ? Words.MissionOnePower : string.Format(Words.MissionLines[(int)m.kind], m.target);
+        void CheckStickers()
+        {
+            var d = Save.data;
+            for (int i = 0; i < Stickers.Count; i++)
+            {
+                if ((d.stickerMask & (1 << i)) != 0 || !Stickers.Earned(i, run)) continue;
+                d.stickerMask |= 1 << i;
+                d.cherries += R.stickerReward; // saved with the run
+                if (newStickerCount < newStickers.Length) newStickers[newStickerCount++] = i;
+                sfx.Play(Snd.Mission);
+                Haptics.Buzz(tuning.shortBuzzMs);
+                Banner(stickerBannerText, Art.Hex(0xFFB3C8));
+            }
+        }
+
+        static string StickerLine(int i) => string.Format(Words.StickerLines[i], Stickers.Goals[i].target);
+
+        string MissionLine(in Mission m)
+        {
+            if (m.target == 1 && m.kind == MissionKind.PowerUps) return Words.MissionOnePower;
+            if (m.target == 1 && m.kind == MissionKind.Rush) return Words.MissionOneRush;
+            return string.Format(Words.MissionLines[(int)m.kind], m.target);
+        }
 
         string OverMissionText()
         {
             var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < 3; i++)
-                if (missionHit[i]) sb.Append(sb.Length > 0 ? "\n" : "").Append(MissionLine(missions[i])).Append("   ").Append(string.Format(Words.MissionReward, missions[i].reward));
+            int done = 0, paid = 0;
+            for (int i = 0; i < 3; i++) if (missionHit[i]) { done++; paid += missions[i].reward; }
+            if (done > 0 && done + (newStickerCount > 0 ? 1 : 0) > 3)
+                sb.Append(string.Format(Words.MissionsFinished, done)).Append("   ").Append(string.Format(Words.MissionReward, paid));
+            else
+                for (int i = 0; i < 3; i++)
+                    if (missionHit[i]) sb.Append(sb.Length > 0 ? "\n" : "").Append(MissionLine(missions[i])).Append("   ").Append(string.Format(Words.MissionReward, missions[i].reward));
+            if (newStickerCount > 0)
+                sb.Append(sb.Length > 0 ? "\n" : "").Append(newStickerCount == 1 ? string.Format(Words.StickerGot, StickerLine(newStickers[0])) : string.Format(Words.StickersGot, newStickerCount));
             if (sb.Length > 0) return sb.ToString();
             // None done: show the one closest to done, to give a reason for one more run.
             int best = 0; float bestK = -1f;
@@ -634,6 +760,7 @@ namespace WobbleRun
             charsPanel.SetActive(panel == charsPanel);
             settingsPanel.SetActive(panel == settingsPanel);
             missionsPanel.SetActive(panel == missionsPanel);
+            stickersPanel.SetActive(panel == stickersPanel);
             aboutPanel.SetActive(false);
             tuningPanel.SetActive(false);
             pauseBtn.gameObject.SetActive(panel == hud);
@@ -656,6 +783,7 @@ namespace WobbleRun
             homeBest.text = Save.data.bestScore > 0 ? string.Format(Words.ScoreLine, Save.data.bestScore).Replace("Score", "Best") : "";
             sfx.SetScrape(0f);
             sfx.SetUnder(false, tuning.musicUnderCutoff);
+            sfx.SetPitch(1f);
             ShowOnly(home);
         }
 
@@ -712,6 +840,7 @@ namespace WobbleRun
             BuildCharacters();
             BuildSettings();
             BuildMissions();
+            BuildStickers();
             BuildAdult();
             BuildBreak();
             BuildTuning();
@@ -752,11 +881,23 @@ namespace WobbleRun
                 powerRings[i].type = Image.Type.Filled; powerRings[i].fillMethod = Image.FillMethod.Radial360; powerRings[i].fillOrigin = 2;
                 powerIcons[i].gameObject.SetActive(false);
             }
+            // Golden Rush bar: fills with cherries and near misses, empties during the rush.
+            rushBar = Ui.Rect("RushBar", hud.transform).gameObject;
+            Ui.Place((RectTransform)rushBar.transform, 1, 1, -30, -150, 380, 76);
+            var rushBack = Ui.Image("Back", rushBar.transform, Art.RoundFill, new Color(0.16f, 0.33f, 0.32f, 0.9f), true);
+            Ui.Place(rushBack.rectTransform, 1, 0.5f, 0, 0, 296, 40);
+            rushFill = Ui.Image("Fill", rushBack.transform, Art.White, Art.Gold);
+            Ui.Fill(rushFill.rectTransform); rushFill.rectTransform.offsetMin = new Vector2(8, 8); rushFill.rectTransform.offsetMax = new Vector2(-8, -8);
+            rushFill.type = Image.Type.Filled; rushFill.fillMethod = Image.FillMethod.Horizontal;
+            rushIcon = Ui.Image("Star", rushBar.transform, Art.Star, Color.white);
+            rushIcon.preserveAspect = true;
+            Ui.Place(rushIcon.rectTransform, 0, 0.5f, 0, 0, 76, 76);
             missionBanner = Ui.Label("MissionBanner", hud.transform, "", 64, Art.Custard);
             Ui.Place(missionBanner.rectTransform, 0.5f, 1, 0, -200, 1100, 90);
             missionBanner.gameObject.SetActive(false);
             zoneBanner = Ui.Label("Zone", hud.transform, "", 110, Color.white);
-            Ui.Place(zoneBanner.rectTransform, 0.5f, 1, 0, -60, 700, 140);
+            Ui.Place(zoneBanner.rectTransform, 0.5f, 1, 0, -60, 620, 140);
+
             zoneBanner.gameObject.SetActive(false);
             countdownText = Ui.Label("Countdown", safe, "3", 240, Color.white);
             Ui.Place(countdownText.rectTransform, 0.5f, 0.5f, 0, 0, 400, 300);
@@ -782,13 +923,15 @@ namespace WobbleRun
             Ui.Place((RectTransform)playBtn.transform, 0.5f, 0.5f, 380, -40, 380, 300);
 
             var dailyBtn = Ui.Button("Daily", home.transform, Words.Daily, Art.DarkTeal, () => { sfx.Play(Snd.Click); NewRun(true); }, 40, Art.Cherry);
-            Ui.Place((RectTransform)dailyBtn.transform, 0.5f, 0, -400, 40, 250, 220);
+            Ui.Place((RectTransform)dailyBtn.transform, 0.5f, 0, -540, 40, 240, 220);
             var charBtn = Ui.Button("Chars", home.transform, Words.Characters, Art.DarkTeal, () => { sfx.Play(Snd.Click); OpenCharacters(); }, 40, Art.ChickenStomp);
-            Ui.Place((RectTransform)charBtn.transform, 0.5f, 0, -130, 40, 250, 220);
+            Ui.Place((RectTransform)charBtn.transform, 0.5f, 0, -270, 40, 240, 220);
             var missBtn = Ui.Button("Missions", home.transform, Words.Missions, Art.DarkTeal, () => { sfx.Play(Snd.Click); OpenMissions(); }, 40, Art.Scroll);
-            Ui.Place((RectTransform)missBtn.transform, 0.5f, 0, 140, 40, 250, 220);
+            Ui.Place((RectTransform)missBtn.transform, 0.5f, 0, 0, 40, 240, 220);
+            var stickBtn = Ui.Button("Stickers", home.transform, Words.Stickers, Art.DarkTeal, () => { sfx.Play(Snd.Click); OpenStickers(); }, 40, Art.StickerIcon);
+            Ui.Place((RectTransform)stickBtn.transform, 0.5f, 0, 270, 40, 240, 220);
             var setBtn = Ui.Button("Settings", home.transform, Words.Settings, Art.DarkTeal, () => { sfx.Play(Snd.Click); ShowOnly(settingsPanel); }, 40, Art.Gear);
-            Ui.Place((RectTransform)setBtn.transform, 0.5f, 0, 410, 40, 250, 220);
+            Ui.Place((RectTransform)setBtn.transform, 0.5f, 0, 540, 40, 240, 220);
             homeLevelFill = LevelBar(home.transform, 0.5f, 0.5f, -390, -150, 420, out homeLevel);
 
             var cherry = Ui.Image("CherryIcon", home.transform, Art.Cherry, Color.white);
@@ -844,6 +987,75 @@ namespace WobbleRun
             }
             missionsDoneLabel.text = string.Format(Words.MissionsFinished, Save.data.missionsDone);
             ShowOnly(missionsPanel);
+        }
+
+        void BuildStickers()
+        {
+            stickersPanel = Ui.Fill(Ui.Rect("Stickers", safe)).gameObject;
+            var card = Ui.Panel("Card", stickersPanel.transform, new Color(0.18f, 0.55f, 0.53f, 0.95f));
+            Ui.Place(card.rectTransform, 0.5f, 0.5f, 0, -10, 1400, 980);
+            var t = Ui.Label("Title", card.transform, Words.StickerBook, 80, Color.white);
+            Ui.Place(t.rectTransform, 0.5f, 1, 0, -18, 1000, 100);
+            stickerCountLabel = Ui.Label("Count", card.transform, "", 36, Art.Cream);
+            Ui.Place(stickerCountLabel.rectTransform, 0.5f, 1, 0, -112, 1300, 50);
+            for (int i = 0; i < 16; i++)
+            {
+                int col = i % 4, row = i / 4;
+                var cell = Ui.Image("Sticker" + i, card.transform, Art.RoundFill, Art.Cream, true);
+                Ui.Place(cell.rectTransform, 0.5f, 1, (col - 1.5f) * 340f, -178 - row * 196, 326, 178);
+                stickerCells[i] = cell;
+                var pic = Ui.Image("Pic", cell.transform, Art.Cherry, Color.white);
+                pic.preserveAspect = true;
+                Ui.Place(pic.rectTransform, 0, 0.5f, 10, 0, 120, 120);
+                stickerPics[i] = pic;
+                var line = Ui.Label("Line", cell.transform, StickerLine(i), 30, Art.Brown, TextAnchor.MiddleLeft, false);
+                line.horizontalOverflow = HorizontalWrapMode.Wrap;
+                Ui.Place(line.rectTransform, 0, 0.5f, 138, 0, 180, 166);
+                stickerTexts[i] = line;
+            }
+            var back = Ui.Button("Back", stickersPanel.transform, Words.Back, Art.DarkTeal, () => { sfx.Play(Snd.Click); ShowHome(); }, 44);
+            Ui.Place((RectTransform)back.transform, 0, 1, 30, -30, 220, 110);
+        }
+
+        static Sprite StickerSprite(int i)
+        {
+            switch (i)
+            {
+                case 0: return Art.ChickenStomp;
+                case 1: return Art.Strawberry;
+                case 2: return Art.Pennant;
+                case 3: return Art.ChocoBowl;
+                case 4: return Art.JellyBowl;
+                case 5: return Art.Cherry;
+                case 6: return Art.GoldenCherry;
+                case 7: return Art.Star;
+                case 8: return Art.Biscuit;
+                case 9: return Art.Whisk;
+                case 10: return Art.Raisins;
+                case 11: return Art.Shield;
+                case 12: return Art.AirBottle;
+                case 13: return Art.Bubble;
+                case 14: return Art.Ladle;
+                default: return Art.Spoon;
+            }
+        }
+
+        void OpenStickers()
+        {
+            int mask = Save.data.stickerMask, got = 0;
+            for (int i = 0; i < 16; i++)
+            {
+                bool have = (mask & (1 << i)) != 0;
+                if (have) got++;
+                stickerPics[i].sprite = StickerSprite(i);
+                // Stickers you have are bright and a little tilted. Missing ones are dark shapes with their goal.
+                stickerPics[i].color = have ? Color.white : new Color(0.05f, 0.2f, 0.2f, 0.55f);
+                stickerPics[i].rectTransform.localRotation = Quaternion.Euler(0, 0, have ? ((i * 37) % 13 - 6) : 0f);
+                stickerCells[i].color = have ? Art.Cream : new Color(0.13f, 0.42f, 0.4f, 1f);
+                stickerTexts[i].color = have ? Art.Brown : new Color(0.85f, 0.95f, 0.93f);
+            }
+            stickerCountLabel.text = string.Format(Words.StickerCount, got, 16, R.stickerReward);
+            ShowOnly(stickersPanel);
         }
 
         void BuildOver()
