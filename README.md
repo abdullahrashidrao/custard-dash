@@ -25,6 +25,6 @@ and in development builds "Robot plays" (the test robot plays the real game) and
 
 - `Assets/Game/Rules`: game rules in plain C# (movement, air, stuck, spoon, score, course maker, test robot). No UnityEngine.
 - `Assets/Game/Runtime`: drawing, sound, input, saving, screens.
-- `Assets/Game/Tests/EditMode`: 61 tests, including the robot on 1,000 courses, 60 Daily Bowls and 200 courses per character.
+- `Assets/Game/Tests/EditMode`: 71 tests, including the robot on 1,000 courses, 60 Daily Bowls and 200 courses per character.
 - `Assets/Game/Tuning.asset`: every number that affects feel.
 - `Docs/`: the design (`GAME_DESIGN.md`) and the step prompts (`PROMPTS.md`).

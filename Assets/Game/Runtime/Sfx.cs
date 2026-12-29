@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WobbleRun
 {
-    public enum Snd { Stomp, Gulp, Crack, Pop, Cherry, Heart, Bonk, Splash, Bonus, Click, Scoop, Crumble, Power, Mission, ShieldPop, Rush }
+    public enum Snd { Stomp, Gulp, Crack, Pop, Cherry, Heart, Bonk, Splash, Bonus, Click, Scoop, Crumble, Power, Mission, ShieldPop, Rush, Boing, Flap }
 
     /// <summary>Sounds made in code at start-up, plus a small music loop that goes muffled under the custard.</summary>
     public class Sfx : MonoBehaviour
@@ -20,7 +20,7 @@ namespace WobbleRun
 
         public void Init()
         {
-            clips = new AudioClip[16];
+            clips = new AudioClip[18];
             clips[(int)Snd.Stomp] = Make("stomp", 0.18f, (t, n) => Mathf.Sin(2 * Mathf.PI * Mathf.Lerp(95f, 45f, t / 0.18f) * t) * Env(t, 0.003f, 0.16f) * 0.9f + n * Env(t, 0.001f, 0.02f) * 0.4f);
             clips[(int)Snd.Gulp] = Make("gulp", 0.22f, (t, n) => Mathf.Sin(2 * Mathf.PI * (330f - 900f * t) * t) * Env(t, 0.01f, 0.2f) * 0.6f);
             clips[(int)Snd.Crack] = Make("crack", 0.16f, (t, n) => n * Env(t, 0.001f, 0.15f) * (0.5f + 0.5f * Mathf.Sign(Mathf.Sin(t * 900f))) * 0.7f);
@@ -42,6 +42,10 @@ namespace WobbleRun
                 float f = 392f * Mathf.Pow(2f, step * 2f / 12f + (step >= 4f ? 0.25f : 0f));
                 return (Mathf.Sin(2 * Mathf.PI * f * t) * 0.5f + Mathf.Sin(2 * Mathf.PI * f * 2f * t) * 0.18f + Square(f * 0.5f * t) * 0.08f) * Env(t, 0.003f, 0.88f) * 0.45f;
             });
+            // Boing: a springy wobble that slides up.
+            clips[(int)Snd.Boing] = Make("boing", 0.45f, (t, n) => Mathf.Sin(2 * Mathf.PI * (180f + 520f * t) * t + 3f * Mathf.Sin(2 * Mathf.PI * 18f * t)) * Env(t, 0.003f, 0.44f) * 0.5f);
+            // Flap: a soft whoosh of feathers.
+            clips[(int)Snd.Flap] = Make("flap", 0.14f, (t, n) => n * Env(t, 0.01f, 0.13f) * (0.35f + 0.25f * Mathf.Sin(t * 260f)) * 0.8f);
             clips[(int)Snd.Crumble] = Make("crumble", 0.3f, (t, n) => n * Env(t, 0.002f, 0.28f) * (Mathf.Sin(t * 300f) > 0.3f ? 0.6f : 0.15f));
 
             voices = new AudioSource[8];

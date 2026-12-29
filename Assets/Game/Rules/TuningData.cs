@@ -127,6 +127,45 @@ namespace WobbleRun.Rules
         // Sticker book
         public int stickerReward = 20;     // cherries for each new sticker
 
+        // Jelly Bounce: a jelly on the custard throws her into the sky, where a tap flaps her wings
+        public float jellyFirst = 70f;
+        public float jellyEvery = 250f;
+        public float jellyLead = 1.2f;     // seconds of plain custard before the jelly
+        public float jellyWidth = 2.2f;
+        public float bounceSpeed = 8f;     // m/s up when she lands on the jelly
+        public float flapSpeed = 6.5f;     // m/s up after a flap
+        public float skyGravity = 20f;     // m/s/s down while she flies
+        public float skyCeiling = 3.1f;    // her centre never goes above this
+        public int flapsMax = 3;
+        public float jellyAfter = 0.5f;    // seconds of plain custard after the latest she can land
+        public float skyCherryStep = 1.6f;
+        public int pointsBounce = 15;
+
+        // Air bubbles: deep in the gaps between obstacles; touching one gives air back
+        public float bubbleFrom = 40f;
+        public float bubbleChance = 0.6f;
+        public float bubbleMinGap = 9f;    // metres of plain custard needed between two obstacles
+        public float bubbleY = -2.3f;
+        public float bubbleAir = 1.5f;     // seconds of air given back
+        public int pointsBubble = 15;
+        public int rushPerBubble = 2;
+
+        /// <summary>
+        /// The longest she can stay in the sky after the jelly: the first arc, then each flap at the ceiling.
+        /// The course leaves at least this much plain custard after a jelly.
+        /// </summary>
+        public float MaxFlightTime
+        {
+            get
+            {
+                float g = skyGravity;
+                float first = 2f * bounceSpeed / g;
+                float h = skyCeiling - topY;
+                float perFlap = (flapSpeed + (float)System.Math.Sqrt(flapSpeed * flapSpeed + 2f * g * h)) / g;
+                return first + flapsMax * perFlap;
+            }
+        }
+
         public TuningData Clone() => (TuningData)MemberwiseClone();
 
         public float SpeedAt(float distance)

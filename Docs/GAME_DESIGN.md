@@ -118,6 +118,22 @@ One power-up comes every 6 to 10 obstacles, after 60 m. It sits 1.75 m in front 
 - A banner, "Cherry Wave!", shows 12 m before it starts.
 - Waves use no random numbers: the obstacles after a wave are the same as without it, only later.
 
+## Jelly Bounce
+
+- At 70 m, then every 250 m (320, 570, 820 ...), right after the next obstacle, a wobbly pink jelly sits on the custard (2.2 m wide). It comes 1.2 s after she is back on top, so there is time to get up for it.
+- If she runs onto it while she is on top, it throws her into the sky at 8 m/s (+15 points). If she is under the custard, she passes below it and nothing happens.
+- In the sky gravity is 20 m/s/s. Each new tap is a **flap**: she goes up at 6.5 m/s again. She has 3 flaps (shown as dots over her head). Her centre never goes above 3.1 m.
+- Cherries mark the plain arc. More cherries sit higher up, and a golden cherry sits at the top: only a player who flaps reaches them.
+- Air stays full in the sky. Landing hardens the custard like a stomp, so she then plays as normal.
+- No obstacles come until the longest possible flight is over (every flap used at the top), plus 0.5 s. The robot checks the course as if she never bounced, so every course can still be finished.
+- The first bounce in a run shows "Tap to flap!".
+
+## Air bubbles
+
+- In long gaps between obstacles (at least 9 m of plain custard, after 40 m), 6 in 10 gaps get a big air bubble deep down, at y = -2.3. They come from their own random numbers, so they never change which obstacles come.
+- Touching one gives 1.5 s of air back (never more than full), 15 points and 2 on the gold bar.
+- It is a choice: diving for it uses time, and the next obstacle may need her on top. Cherries never lead to bubbles, so following the cherries stays safe.
+
 ## Bowls
 
 The rules never change, but the look does: every 1,000 m the bowl changes from custard to chocolate pudding, then strawberry jelly, then back to custard. Each has its own warm, hot and cold colours. Hard custard stays pale and cracked in every bowl.
@@ -125,7 +141,7 @@ The rules never change, but the look does: every 1,000 m the bowl changes from c
 ## Reasons to play again
 
 - **Best flag:** a flag stands where her longest run ended. Passing it shows "Farther than ever!"
-- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses", "Fill the Golden Rush"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
+- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses", "Fill the Golden Rush", "Bounce on a jelly", "Pop 2 air bubbles"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
 - **Sticker book:** 16 stickers, each earned once by doing something in one run. Each new sticker gives 20 cherries. Nothing is random: the same deed always gives the same sticker, so it is not a loot box. The book shows the missing stickers as dark shapes with their goal.
 
   | Sticker | Goal |

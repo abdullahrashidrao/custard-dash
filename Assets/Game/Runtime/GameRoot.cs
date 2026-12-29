@@ -349,6 +349,31 @@ namespace WobbleRun
                 Popup(goldenText, new Vector3(run.lastGoldX, run.lastGoldY + 2.4f, 0f));
                 world.Splash(run.lastGoldX, run.lastGoldY, 14, 5f, Art.Gold, true);
             }
+            if ((e & RunnerEvents.Bounce) != 0)
+            {
+                sfx.Play(Snd.Boing);
+                Haptics.Buzz(tuning.shortBuzzMs * 2f);
+                world.Boing();
+                custard.Poke(x, tuning.stompSplash * 1.5f);
+                world.Splash(x, R.surfaceY, 12, 6f, Art.Hex(0xFF8FB0), true);
+                kick = tuning.stompKick * 1.5f;
+                if (run.bounces == 1) Banner(Words.FlapHint, Art.Hex(0xFF8FB0));
+            }
+            if ((e & RunnerEvents.Flap) != 0)
+            {
+                sfx.Play(Snd.Flap, 0.1f);
+                world.Flap();
+                world.Splash(x - 0.5f, run.runner.y - 0.3f, 4, 2.5f, Color.white, true);
+            }
+            if ((e & RunnerEvents.Land) != 0) world.Splash(x, R.surfaceY, 8, 5f);
+            if ((re & RunEvents.Bubble) != 0)
+            {
+                sfx.Play(Snd.Pop, 0f, 0.9f);
+                sfx.Play(Snd.Gulp, 0.1f, 0.5f);
+                Haptics.Buzz(tuning.shortBuzzMs);
+                Popup(Words.AirPlus, new Vector3(run.lastBubbleX, run.lastBubbleY + 2.2f, 0f));
+                world.Float(run.lastBubbleX, run.lastBubbleY, 8, new Color(0.85f, 0.97f, 1f), 2.5f);
+            }
             if ((re & RunEvents.ZoneChanged) != 0) custard.SetZone(run.zone);
             run.ClearEvents();
         }
@@ -685,6 +710,7 @@ namespace WobbleRun
         {
             if (m.target == 1 && m.kind == MissionKind.PowerUps) return Words.MissionOnePower;
             if (m.target == 1 && m.kind == MissionKind.Rush) return Words.MissionOneRush;
+            if (m.target == 1 && m.kind == MissionKind.Bounces) return Words.MissionOneBounce;
             return string.Format(Words.MissionLines[(int)m.kind], m.target);
         }
 

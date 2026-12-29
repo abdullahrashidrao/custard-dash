@@ -31,7 +31,23 @@ namespace WobbleRun.Rules
         public float goldX, goldY;
     }
 
-    public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo, Rush }
+    /// <summary>A Jelly Bounce: no obstacles from "from" to "to". The jelly is at jellyX.</summary>
+    public struct Jelly
+    {
+        public float from, to;
+        public float x;
+        public bool used; // set during a run
+    }
+
+    /// <summary>An air bubble deep in the custard. Touching it gives air back.</summary>
+    public struct AirBubble
+    {
+        public float x, y;
+        public bool taken;
+        public float takenAt;
+    }
+
+    public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo, Rush, Bounces, Bubbles }
 
     /// <summary>A goal for one run. Finishing it gives cherries and a new goal. No timers.</summary>
     public struct Mission
@@ -49,6 +65,7 @@ namespace WobbleRun.Rules
         {
             MissionKind.Distance, MissionKind.Cherries, MissionKind.NearMisses, MissionKind.PowerUps,
             MissionKind.Bottoms, MissionKind.Score, MissionKind.Combo, MissionKind.Rush,
+            MissionKind.Bounces, MissionKind.Bubbles,
         };
 
         /// <summary>Mission number n. The same number is always the same mission. They get harder slowly.</summary>
@@ -67,6 +84,8 @@ namespace WobbleRun.Rules
                 case MissionKind.Bottoms: target = Cap(2 + 2 * level, 16); break;
                 case MissionKind.Score: target = Cap(300 + 300 * level, 5000); break;
                 case MissionKind.Rush: target = Cap(1 + level, 4); break;
+                case MissionKind.Bounces: target = Cap(1 + level, 5); break;
+                case MissionKind.Bubbles: target = Cap(2 + 2 * level, 12); break;
                 default: target = Cap(2 + level, t.comboMax); break;
             }
             return new Mission { number = n, kind = kind, target = target, reward = 25 + 10 * Cap(level, 5) };
@@ -83,6 +102,8 @@ namespace WobbleRun.Rules
                 case MissionKind.Bottoms: return run.bottoms;
                 case MissionKind.Score: return run.Score;
                 case MissionKind.Rush: return run.rushes;
+                case MissionKind.Bounces: return run.bounces;
+                case MissionKind.Bubbles: return run.bubblesTaken;
                 default: return run.bestCombo;
             }
         }

@@ -18,6 +18,8 @@ namespace WobbleRun.Rules
         public readonly List<Cherry> cherries = new List<Cherry>(2048);
         public readonly List<PowerUp> powerUps = new List<PowerUp>(64);
         public readonly List<Wave> waves = new List<Wave>(16);
+        public readonly List<Jelly> jellies = new List<Jelly>(16);
+        public readonly List<AirBubble> bubbles = new List<AirBubble>(256);
 
         // Stats for tests.
         public int rerolls;
@@ -27,9 +29,12 @@ namespace WobbleRun.Rules
         public int waveFails;
         public Robot.Fail lastWaveFail;
         public float lastWaveFailX;
+        public int jellyFails;
 
         Rng rng;
         Rng powerRng; // its own stream, so power-ups never change which obstacles come
+        Rng bubbleRng; // the same for air bubbles
+        float nextJellyAt;
         int powerCountdown;
         float nextWaveAt;
         Robot.State snap;
@@ -38,6 +43,9 @@ namespace WobbleRun.Rules
         bool hasLast;
         readonly List<float> pathX = new List<float>(1024);
         readonly List<float> pathY = new List<float>(1024);
+        readonly List<float> arcX = new List<float>(512);
+        readonly List<float> arcY = new List<float>(512);
+        readonly List<Cherry> sky = new List<Cherry>(64);
 
         public float BuiltUntil => lastRight;
 
@@ -50,6 +58,8 @@ namespace WobbleRun.Rules
             this.robotCharacter = robotCharacter;
             rng = new Rng(seed);
             powerRng = new Rng(seed ^ 0x5EED);
+            bubbleRng = new Rng(seed ^ 0xB0BB1E);
+            nextJellyAt = t.jellyFirst > 0f ? t.jellyFirst : float.MaxValue;
             powerCountdown = powerRng.Range(t.powerEveryMin, t.powerEveryMax + 1);
             snap = Robot.State.Begin(t, robotCharacter);
             lastRight = 0f;
@@ -69,6 +79,11 @@ namespace WobbleRun.Rules
                 nextWaveAt = t.waveEvery > 0f ? nextWaveAt + t.waveEvery : float.MaxValue;
                 if (AddWave()) return;
             }
+            if (lastRight >= nextJellyAt)
+            {
+                nextJellyAt = t.jellyEvery > 0f ? nextJellyAt + t.jellyEvery : float.MaxValue;
+                if (AddJelly()) return;
+            }
             float extraGap = 0f;
             for (int attempt = 0; attempt < 8; attempt++)
             {
@@ -85,6 +100,7 @@ namespace WobbleRun.Rules
                     obstacles.Add(o);
                     PlaceCherries(o);
                     PlacePowerUp(o);
+                    if (hasLast) PlaceBubble(lastRight, o);
                     snap = s;
                     lastRight = o.Right;
                     lastKind = kind;
@@ -176,6 +192,100 @@ namespace WobbleRun.Rules
             lastRight = to;
             hasLast = false;
             return true;
+        }
+
+        /// <summary>
+        /// A Jelly Bounce: a jelly on the custard, then a stretch of sky with no obstacles, long enough
+        /// for the longest flight (every flap used at the ceiling). Cherries mark the plain arc,
+        /// more cherries and a golden one sit higher up for players who flap.
+        /// Like a wave, it uses no random numbers and leaves the robot where it was.
+        /// </summary>
+        bool AddJelly()
+        {
+            var s = snap;
+            Robot.Cruise(ref s, lastRight + t.jellyLead * t.SpeedAt(lastRight), t, robotCharacter);
+            for (int k = 0; k < 160 && s.r.mode != RunnerMode.Top; k++) Robot.Cruise(ref s, s.x + 0.5f, t, robotCharacter);
+            if (s.r.mode != RunnerMode.Top) { jellyFails++; return false; }
+            float jx = s.x + t.jellyWidth;
+            float speedMax = t.SpeedAt(jx + 60f);
+            float to = jx + (t.MaxFlightTime + t.jellyAfter) * speedMax;
+
+            // The plain arc, with no flaps.
+            sky.Clear();
+            arcX.Clear(); arcY.Clear();
+            Fly(jx, 0, arcX, arcY, out _, out _);
+            float step = t.skyCherryStep;
+            float nextX = jx + step;
+            for (int j = 0; j < arcX.Count; j++)
+            {
+                if (arcX[j] < nextX || arcY[j] < t.topY + 0.5f) continue;
+                sky.Add(new Cherry { x = arcX[j], y = arcY[j] });
+                nextX = arcX[j] + step;
+            }
+            // The flapping path: a flap at the top of each arc. Cherries only where it is well above the plain arc.
+            pathX.Clear(); pathY.Clear();
+            Fly(jx, t.flapsMax, pathX, pathY, out float topX, out float topY);
+            nextX = jx;
+            for (int j = 0; j < pathX.Count; j++)
+            {
+                float px = pathX[j], py = pathY[j];
+                if (px < nextX || System.Math.Abs(px - topX) < step) continue;
+                if (py - ArcY(arcX, arcY, px) < 1.1f) continue;
+                sky.Add(new Cherry { x = px, y = py });
+                nextX = px + step;
+            }
+            sky.Add(new Cherry { x = topX, y = topY, golden = true });
+            // Cherries are kept in order of x (the run looks at them from left to right). Small list, no garbage.
+            for (int a = 1; a < sky.Count; a++)
+            {
+                var c = sky[a]; int b = a - 1;
+                while (b >= 0 && sky[b].x > c.x) { sky[b + 1] = sky[b]; b--; }
+                sky[b + 1] = c;
+            }
+            for (int a = 0; a < sky.Count; a++) cherries.Add(sky[a]);
+
+            jellies.Add(new Jelly { from = jx - t.jellyWidth * 0.5f, to = to, x = jx });
+            lastRight = to;
+            hasLast = false;
+            return true;
+        }
+
+        float ArcY(List<float> xs, List<float> ys, float x)
+        {
+            for (int j = 0; j < xs.Count; j++) if (xs[j] >= x) return ys[j];
+            return t.topY;
+        }
+
+        /// <summary>Her flight from the jelly, flapping at the top of each arc "flaps" times. Highest point out.</summary>
+        void Fly(float jx, int flaps, List<float> xs, List<float> ys, out float topX, out float topY)
+        {
+            var p = MoveParams.From(t, robotCharacter, Zones.At(jx, t));
+            var r = Runner.Start(p);
+            r.Bounce(p);
+            float x = jx;
+            topX = x; topY = r.y;
+            bool down = false;
+            int left = flaps;
+            for (int i = 0; i < 60 * 10 && r.mode == RunnerMode.Fly; i++)
+            {
+                bool want = !down && left > 0 && r.vy <= 0f && r.flapsLeft > 0;
+                if (want) left--;
+                down = want;
+                r.Step(want, Dt, p);
+                x += t.SpeedAt(x) * Dt;
+                if (r.y > topY + 1e-4f) { topY = r.y; topX = x; }
+                xs.Add(x); ys.Add(r.y);
+            }
+        }
+
+        /// <summary>Sometimes an air bubble deep in a long enough gap between two obstacles.</summary>
+        void PlaceBubble(float prevRight, in Obstacle o)
+        {
+            if (prevRight < t.bubbleFrom) return;
+            float gap = o.Left - prevRight - 2f * t.hitRadius;
+            if (gap < t.bubbleMinGap) return;
+            if (bubbleRng.NextFloat() >= t.bubbleChance) return;
+            bubbles.Add(new AirBubble { x = (prevRight + o.Left) * 0.5f, y = t.bubbleY });
         }
 
         void PlacePowerUp(in Obstacle o)
@@ -297,7 +407,9 @@ namespace WobbleRun.Rules
             }
             if (s.r.y < pe.surfaceY)
             {
-                float need = pe.tapLimit + (pe.surfaceY - s.r.y) / pe.riseSpeed + t.robotTime + 0.15f;
+                // While the press turns into a hold she still sinks a little, and that has to be swum back too.
+                float extraSink = s.r.pressActive && s.r.touchT >= pe.tapLimit ? 0f : pe.sinkSpeed * pe.tapLimit;
+                float need = pe.tapLimit + (pe.surfaceY - s.r.y + extraSink) / pe.riseSpeed + t.robotTime + 0.15f;
                 if (s.r.mode == RunnerMode.Stuck) need += s.r.stuckT;
                 if (s.r.air < need) { s.fail = Fail.NoAirAfter; return false; }
             }
@@ -473,6 +585,7 @@ namespace WobbleRun.Rules
             switch (r.mode)
             {
                 case RunnerMode.Stuck:
+                case RunnerMode.Fly: // the robot does not flap
                     return false;
 
                 case RunnerMode.Top:

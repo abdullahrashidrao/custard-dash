@@ -22,6 +22,8 @@ namespace WobbleRun.Rules
         Smash = 1 << 13,
         Wave = 1 << 14,
         Golden = 1 << 15,
+        Bounce = 1 << 16,
+        Bubble = 1 << 17,
     }
 
     /// <summary>One run: movement, course, spoon, score and how it ends. Step at 60 per second.</summary>
@@ -68,6 +70,11 @@ namespace WobbleRun.Rules
         public int goldenTaken, shieldSaves, lowAirSurfaces;
         public float lastGoldX, lastGoldY;
         int nextWave;
+
+        // Jelly Bounce and air bubbles
+        public int bounces, flaps, bubblesTaken;
+        public float lastBubbleX, lastBubbleY;
+        int firstJelly, firstBubble;
 
         public RunnerEvents runnerEvents; // collected since ClearEvents
         public RunEvents runEvents;
@@ -140,6 +147,7 @@ namespace WobbleRun.Rules
 
             var ev = runner.Step(down, dt, p);
             runnerEvents |= ev;
+            if ((ev & RunnerEvents.Flap) != 0) flaps++;
 
             if ((ev & RunnerEvents.Stuck) != 0) spoon.OnStuck(t);
             if ((ev & RunnerEvents.BackFromBottom) != 0) { bottoms++; AddBonus(t.pointsBottom, x, p.surfaceY); }
@@ -156,10 +164,57 @@ namespace WobbleRun.Rules
             if (spoon.Step(dt, t)) { End(EndReason.Spoon); return; }
             if ((ev & RunnerEvents.AirOut) != 0) { End(EndReason.Air); return; }
 
+            CheckJellies();
             CheckObstacles();
             if (over) return;
             CheckCherries();
             CheckPowerUps();
+            CheckBubbles();
+        }
+
+        void CheckJellies()
+        {
+            var list = course.jellies;
+            float half = t.jellyWidth * 0.5f;
+            for (int i = firstJelly; i < list.Count; i++)
+            {
+                var j = list[i];
+                if (j.x - half > x) break;
+                if (j.x + half < x) { if (i == firstJelly) firstJelly++; continue; }
+                if (j.used || runner.mode != RunnerMode.Top) continue;
+                j.used = true;
+                list[i] = j;
+                runner.Bounce(p);
+                bounces++;
+                runnerEvents |= RunnerEvents.Bounce;
+                runEvents |= RunEvents.Bounce;
+                AddBonus(t.pointsBounce, j.x, t.topY + 1.2f);
+            }
+        }
+
+        void CheckBubbles()
+        {
+            var list = course.bubbles;
+            float reach = t.hitRadius + t.pickReach;
+            for (int i = firstBubble; i < list.Count; i++)
+            {
+                var b = list[i];
+                if (b.x > x + reach) break;
+                if (b.x < x - reach) { if (i == firstBubble) firstBubble++; continue; }
+                if (b.taken) continue;
+                float dx = b.x - x, dy = b.y - runner.y;
+                if (dx * dx + dy * dy > reach * reach) continue;
+                b.taken = true;
+                b.takenAt = time;
+                list[i] = b;
+                bubblesTaken++;
+                runner.air += t.bubbleAir;
+                if (runner.air > p.airMax) runner.air = p.airMax;
+                lastBubbleX = b.x; lastBubbleY = b.y;
+                runEvents |= RunEvents.Bubble;
+                AddBonus(t.pointsBubble, b.x, b.y + 0.8f);
+                AddRush(t.rushPerBubble);
+            }
         }
 
         public Zone UpcomingZone => warnedFor;

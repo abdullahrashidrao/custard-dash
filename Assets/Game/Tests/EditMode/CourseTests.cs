@@ -197,7 +197,10 @@ namespace WobbleRun.Tests
             foreach (var ch in c.cherries)
             {
                 Assert.GreaterOrEqual(ch.y, t.deepY - 0.01f);
-                Assert.LessOrEqual(ch.y, t.topY + 0.01f);
+                bool inSky = false;
+                foreach (var j in c.jellies) if (ch.x >= j.from && ch.x <= j.to) inSky = true;
+                // Only the cherries after a jelly are up in the sky, and never above the ceiling.
+                Assert.LessOrEqual(ch.y, (inSky ? t.skyCeiling : t.topY) + 0.01f);
             }
         }
     }

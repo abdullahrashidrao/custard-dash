@@ -145,7 +145,7 @@ namespace WobbleRun.Tests
                 }
                 int allGolden = 0;
                 foreach (var ch in c.cherries) if (ch.golden) allGolden++;
-                Assert.AreEqual(c.waves.Count, allGolden, "golden cherries only in waves");
+                Assert.AreEqual(c.waves.Count + c.jellies.Count, allGolden, "golden cherries only in waves and up in the sky after a jelly");
                 for (int i = 1; i < c.cherries.Count; i++)
                     Assert.LessOrEqual(c.cherries[i - 1].x, c.cherries[i].x, "cherries must stay in order");
             }

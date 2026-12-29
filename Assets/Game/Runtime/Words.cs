@@ -66,7 +66,12 @@ namespace WobbleRun
             "Score {0}",
             "Make a x{0} combo",
             "Fill the Golden Rush {0} times",
+            "Bounce on {0} jellies",
+            "Pop {0} air bubbles",
         };
+        public const string MissionOneBounce = "Bounce on a jelly";
+        public const string FlapHint = "Tap to flap!";
+        public const string AirPlus = "+air";
         public const string MissionOneRush = "Fill the Golden Rush";
         public const string Rush = "GOLDEN RUSH!";
         public const string Wave = "Cherry Wave!";

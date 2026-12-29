@@ -16,7 +16,7 @@ namespace WobbleRun
         public static Sprite ChickenStomp, ChickenSink, ChickenRise, ChickenStuck;
         public static Sprite Biscuit, Ladle, Raisins, Strawberry, Whisk, Spoon, HardCustard, Cherry, Bubble, Drop;
         public static Sprite White, Circle, SoftCircle, RoundFill, RoundLine, Triangle, Gear, Tile, Crack, Ring;
-        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll, StickerIcon, GoldenCherry, ChocoBowl, JellyBowl;
+        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll, StickerIcon, GoldenCherry, ChocoBowl, JellyBowl, Jelly;
         public static readonly Color Gold = Hex(0xFFC21F);
         public static Sprite[] Powers;
         public static Material Unlit;
@@ -113,6 +113,15 @@ namespace WobbleRun
                     if (Dist(x, y, 34, 50) < 7f || Dist(x, y, 77, 45) < 6f) return goldLight;
                     return y < 26 ? goldDark : Gold;
                 }, 110f);
+            // Jelly Bounce pad: a wobbly pink jelly with a shine, a darker base and a cherry on top.
+            Color jellyPink = Hex(0xFF5C8A), jellyDark = Hex(0xD93A6A), jellyLight = Hex(0xFFB3C8);
+            Jelly = Shape(128, (x, y) => Mathf.Min(RoundBox(x, y, 64, 40, 58, 30, 22), Dist(x, y, 64, 86) - 17f),
+                (x, y) =>
+                {
+                    if (Dist(x, y, 64, 86) <= 17.5f) return Dist(x, y, 58, 92) < 4.5f ? Color.white : Boot;
+                    if (Dist(x, y, 34, 52) < 9f || Seg(x, y, 30, 34, 30, 44, 4f) < 0f) return jellyLight;
+                    return y < 20 ? jellyDark : jellyPink;
+                }, 128f / 2.4f);
             ChocoBowl = MakeBowl(Hex(0x9A5A2E), Hex(0xC98A55));
             JellyBowl = MakeBowl(Hex(0xFF5C8A), Hex(0xFFA3BE));
             // Sticker book button: a cream sticker with a red heart and a peeled corner.

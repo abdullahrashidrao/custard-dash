@@ -54,7 +54,7 @@ namespace WobbleRun.Tests
             for (int seed = 0; seed < 100; seed++)
             {
                 var c = new Course(seed, t);
-                c.EnsureUntil(1000f);
+                c.EnsureUntil(2000f); // long courses, so the leftover at the end hardly counts
                 foreach (var o in c.obstacles) if (o.Left >= t.powerFrom) obstacles++;
                 foreach (var u in c.powerUps)
                 {
@@ -220,7 +220,7 @@ namespace WobbleRun.Tests
         public void MissionsGetHarderButStayFair()
         {
             var t = new TuningData();
-            var last = new int[8];
+            var last = new int[10];
             for (int n = 0; n < 300; n++)
             {
                 var m = Missions.Make(n, t);

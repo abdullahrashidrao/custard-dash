@@ -1,6 +1,6 @@
 namespace WobbleRun.Rules
 {
-    public enum RunnerMode { Top, Under, Stuck }
+    public enum RunnerMode { Top, Under, Stuck, Fly }
 
     /// <summary>Things that happened during one step. Used for sound, buzz, pictures and score.</summary>
     [System.Flags]
@@ -18,6 +18,9 @@ namespace WobbleRun.Rules
         StartRise = 1 << 8,
         BackFromBottom = 1 << 9,
         LowAirSurface = 1 << 10,
+        Bounce = 1 << 11,
+        Flap = 1 << 12,
+        Land = 1 << 13,
     }
 
     /// <summary>Movement numbers for one step: base tuning with custard zone and character applied.</summary>
@@ -27,6 +30,8 @@ namespace WobbleRun.Rules
         public float sinkSpeed, riseSpeed;
         public float stompTime, stuckTime, tapLimit, surfaceTapZone, hopTime;
         public float airMax, lowAirBonus;
+        public float bounceSpeed, flapSpeed, skyGravity, skyCeiling;
+        public int flapsMax;
 
         public static MoveParams From(TuningData t, CharacterStats c, Zone zone)
         {
@@ -37,6 +42,8 @@ namespace WobbleRun.Rules
                 stuckTime = c.stuckTime > 0f ? c.stuckTime : t.stuckTime,
                 tapLimit = t.tapLimit, surfaceTapZone = t.surfaceTapZone, hopTime = t.hopTime,
                 lowAirBonus = t.lowAirBonus,
+                bounceSpeed = t.bounceSpeed, flapSpeed = t.flapSpeed, skyGravity = t.skyGravity,
+                skyCeiling = t.skyCeiling, flapsMax = t.flapsMax,
             };
             float sink = t.BaseSinkSpeed * c.sinkMul;
             float rise = t.BaseRiseSpeed * c.riseMul;
@@ -74,6 +81,8 @@ namespace WobbleRun.Rules
         public float air;
         public bool wentToBottom;
         public float lowestAir;  // smallest air during this dive
+        public float vy;         // flying only: speed up (m/s)
+        public int flapsLeft;    // flying only
 
         public static Runner Start(in MoveParams p)
         {
@@ -175,6 +184,30 @@ namespace WobbleRun.Rules
                     }
                     break;
 
+                case RunnerMode.Fly:
+                    // In the sky a new touch flaps her wings. Holding does nothing more.
+                    if (pressEdge && flapsLeft > 0)
+                    {
+                        flapsLeft--;
+                        vy = p.flapSpeed;
+                        ev |= RunnerEvents.Flap;
+                    }
+                    vy -= p.skyGravity * dt;
+                    y += vy * dt;
+                    if (y > p.skyCeiling) { y = p.skyCeiling; if (vy > 0f) vy = 0f; }
+                    if (y <= p.topY && vy < 0f)
+                    {
+                        // Landing hardens the custard like a stomp.
+                        y = p.topY;
+                        vy = 0f;
+                        mode = RunnerMode.Top;
+                        stompT = p.stompTime;
+                        hopT = 0f;
+                        pressActive = false;
+                        ev |= RunnerEvents.Land | RunnerEvents.Stomp;
+                    }
+                    break;
+
                 case RunnerMode.Stuck:
                     // Touches are ignored while stuck, and do not carry over.
                     pressActive = false;
@@ -208,6 +241,19 @@ namespace WobbleRun.Rules
                 wentToBottom = false;
             }
             return ev;
+        }
+
+        /// <summary>The jelly throws her up. Only works while she is on top.</summary>
+        public bool Bounce(in MoveParams p)
+        {
+            if (mode != RunnerMode.Top) return false;
+            mode = RunnerMode.Fly;
+            vy = p.bounceSpeed;
+            flapsLeft = p.flapsMax;
+            hopT = 0f;
+            stompT = 0f;
+            pressActive = false;
+            return true;
         }
 
         void BeginSink(ref RunnerEvents ev)

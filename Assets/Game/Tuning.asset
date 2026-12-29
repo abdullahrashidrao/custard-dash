@@ -69,6 +69,59 @@ MonoBehaviour:
     pointsBottom: 25
     pointsLowAir: 50
     lowAirBonus: 0.5
+    comboMax: 5
+    pickReach: 0.35
+    powerFrom: 60
+    powerEveryMin: 6
+    powerEveryMax: 10
+    powerBefore: 1.75
+    shieldGrace: 0.5
+    airBottleTime: 4
+    magnetTime: 6
+    magnetReach: 3.5
+    levelXpBase: 400
+    levelXpStep: 200
+    levelReward: 30
+    levelRewardStep: 5
+    levelRewardMax: 80
+    flavourEvery: 1000
+    rushNeed: 40
+    rushPerCherry: 1
+    rushPerNearMiss: 3
+    rushPerGolden: 10
+    rushTime: 5
+    rushGrace: 0.75
+    pointsSmash: 20
+    waveFirst: 150
+    waveEvery: 250
+    waveLead: 1.2
+    waveDips: 3
+    waveDepth: -1.8
+    waveDeepDepth: -2.8
+    waveCherryStep: 2
+    waveWarn: 12
+    pointsGolden: 50
+    goldenCherries: 10
+    stickerReward: 20
+    jellyFirst: 70
+    jellyEvery: 250
+    jellyLead: 1.2
+    jellyWidth: 2.2
+    bounceSpeed: 8
+    flapSpeed: 6.5
+    skyGravity: 20
+    skyCeiling: 3.1
+    flapsMax: 3
+    jellyAfter: 0.5
+    skyCherryStep: 1.6
+    pointsBounce: 15
+    bubbleFrom: 40
+    bubbleChance: 0.6
+    bubbleMinGap: 9
+    bubbleY: -2.3
+    bubbleAir: 1.5
+    pointsBubble: 15
+    rushPerBubble: 2
   cameraSize: 4.6
   cameraCenterY: -0.15
   chickenScreenX: 0.33
@@ -85,3 +138,4 @@ MonoBehaviour:
   shortBuzzMs: 25
   longBuzzMs: 180
   musicUnderCutoff: 900
+  rushMusicPitch: 1.12

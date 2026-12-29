@@ -32,7 +32,9 @@ namespace WobbleRun
         public SpriteRenderer chicken;
         SpriteRenderer stuckBlock, spoon, spoonShadow;
         readonly SpriteRenderer[] bubbles = new SpriteRenderer[3];
-        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers, goldens;
+        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers, goldens, jellies, airBubbles;
+        readonly SpriteRenderer[] flapDots = new SpriteRenderer[3];
+        float boingT = 9f; // time since the last bounce, for the jelly's wobble
         SpriteRenderer shieldBubble, magnetRing, flagPole, flagCloth, rushGlow;
         float rushK, sparkT;
         public float bestX; // where the best run ended; 0 hides the flag
@@ -104,6 +106,25 @@ namespace WobbleRun
                 shine.transform.localScale = Vector3.one * 0.1f;
                 return root;
             });
+            jellies = new Pool(() => Art.NewSprite("Jelly", transform, Art.Jelly, 6).transform);
+            airBubbles = new Pool(() =>
+            {
+                var root = new GameObject("AirBubble").transform; root.SetParent(transform, false);
+                // Bright blue-white, so it stands out from the custard (and never looks like hard custard).
+                var halo = Art.NewSprite("Halo", root, Art.SoftCircle, 4, new Color(0.45f, 0.85f, 1f, 0.9f));
+                halo.transform.localScale = Vector3.one * 2.8f;
+                var b = Art.NewSprite("Bubble", root, Art.Bubble, 5);
+                b.transform.localScale = Vector3.one * 2.1f;
+                var ring = Art.NewSprite("Ring", root, Art.Ring, 6, new Color(1f, 1f, 1f, 0.95f));
+                ring.transform.localScale = Vector3.one * 1.25f;
+                return root;
+            });
+            for (int i = 0; i < flapDots.Length; i++)
+            {
+                flapDots[i] = Art.NewSprite("Flap" + i, transform, Art.Circle, 18, Color.white);
+                flapDots[i].transform.localScale = Vector3.one * 0.28f;
+                flapDots[i].gameObject.SetActive(false);
+            }
             rushGlow = Art.NewSprite("RushGlow", transform, Art.SoftCircle, 9, new Color(1f, 0.82f, 0.2f, 0.6f));
             rushGlow.gameObject.SetActive(false);
             powers = new Pool(() =>
@@ -154,12 +175,20 @@ namespace WobbleRun
             magnetRing.gameObject.SetActive(false);
             rushGlow.gameObject.SetActive(false);
             rushK = 0f;
+            boingT = 9f;
+            for (int i = 0; i < flapDots.Length; i++) flapDots[i].gameObject.SetActive(false);
             chicken.transform.rotation = Quaternion.identity;
             chicken.transform.localScale = Vector3.one;
             visualY = T.topY;
         }
 
         // ---------- effects ----------
+
+        /// <summary>The jelly she just landed on wobbles.</summary>
+        public void Boing() { boingT = 0f; squash = 1f; }
+
+        /// <summary>A flap squashes her for a moment.</summary>
+        public void Flap() { squash = 0.7f; }
 
         public void Plate(float x)
         {
@@ -220,6 +249,7 @@ namespace WobbleRun
             chicken.transform.position = new Vector3(x, visualY, 0f);
             Sprite s;
             if (r.mode == RunnerMode.Stuck) s = Art.ChickenStuck;
+            else if (r.mode == RunnerMode.Fly) s = r.vy > 0f ? Art.ChickenRise : Art.ChickenStomp;
             else if (r.mode == RunnerMode.Top) s = Art.ChickenStomp;
             else if (r.rising) s = Art.ChickenRise;
             else s = Art.ChickenSink;
@@ -232,7 +262,15 @@ namespace WobbleRun
             rushK = Mathf.MoveTowards(rushK, rushing ? 1f : 0f, dt * 4f);
             float grow = 1f + 0.25f * rushK;
             chicken.transform.localScale = new Vector3(1f + sq * 0.18f - stretch, 1f - sq * 0.15f + stretch * 1.5f, 1f) * grow;
-            chicken.transform.rotation = Quaternion.Euler(0, 0, r.mode == RunnerMode.Under ? (r.rising ? 12f : -10f) : 0f);
+            float tilt = r.mode == RunnerMode.Under ? (r.rising ? 12f : -10f) : (r.mode == RunnerMode.Fly ? Mathf.Clamp(r.vy * 2.5f, -20f, 22f) : 0f);
+            chicken.transform.rotation = Quaternion.Euler(0, 0, tilt);
+            // Flaps left: small white dots above her head while she flies.
+            for (int i = 0; i < flapDots.Length; i++)
+            {
+                bool on = r.mode == RunnerMode.Fly && i < r.flapsLeft;
+                if (flapDots[i].gameObject.activeSelf != on) flapDots[i].gameObject.SetActive(on);
+                if (on) flapDots[i].transform.position = new Vector3(x - 0.35f + i * 0.35f, visualY + 1.35f, 0f);
+            }
             hitFlash = Mathf.MoveTowards(hitFlash, 0f, dt * 3f);
             Color tint = chickenTint;
             if (rushK > 0f)
@@ -345,6 +383,39 @@ namespace WobbleRun
                 else { t.position = home; t.localScale = Vector3.one; }
             }
             cherries.End(); goldens.End();
+
+            // Jellies: they wobble all the time, and a lot just after a bounce.
+            boingT += dt;
+            jellies.Begin();
+            var jl = run.course.jellies;
+            for (int i = 0; i < jl.Count; i++)
+            {
+                var j = jl[i];
+                if (j.x < camLeft - 2f) continue;
+                if (j.x > camRight + 2f) break;
+                var jt = jellies.Next();
+                float wob = 0.04f * Mathf.Sin(Time.time * 6f + j.x);
+                if (j.used && boingT < 0.8f) wob += 0.3f * Mathf.Sin(boingT * 28f) * (1f - boingT / 0.8f);
+                jt.localScale = new Vector3(1f + wob, 1f - wob, 1f);
+                jt.position = new Vector3(j.x, T.surfaceY + custard.HeightAt(j.x) + 0.3f, 0f); // the jelly sits on the custard, only its base sunk in
+            }
+            jellies.End();
+
+            // Air bubbles deep in the custard: they bob and shimmer.
+            airBubbles.Begin();
+            var ab = run.course.bubbles;
+            for (int i = 0; i < ab.Count; i++)
+            {
+                var b = ab[i];
+                if (b.x < camLeft - 2f) continue;
+                if (b.x > camRight + 2f) break;
+                if (b.taken) continue;
+                var bt = airBubbles.Next();
+                bt.position = new Vector3(b.x, b.y + Mathf.Sin(Time.time * 2.5f + b.x) * 0.15f, 0f);
+                float pulse = 1f + 0.08f * Mathf.Sin(Time.time * 5f + b.x);
+                bt.localScale = new Vector3(pulse, 2f - pulse, 1f);
+            }
+            airBubbles.End();
 
             // Power-ups: a glowing badge that bobs.
             powers.Begin();
