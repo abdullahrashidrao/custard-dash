@@ -5,19 +5,19 @@ using UnityEngine;
 
 namespace WobbleRun.EditorTools
 {
-    /// <summary>Test builds. Menu: Wobble Run > Build Android APK / Build Web.</summary>
+    /// <summary>Test builds. Menu: Custard Dash > Build Android APK / Build Web.</summary>
     public static class Builds
     {
-        [MenuItem("Wobble Run/Build Android APK (test)")]
+        [MenuItem("Custard Dash/Build Android APK (test)")]
         public static string Android()
         {
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            return Run(BuildTarget.Android, "Builds/Android/WobbleRun.apk", BuildOptions.Development);
+            return Run(BuildTarget.Android, "Builds/Android/CustardDash.apk", BuildOptions.Development);
         }
 
-        [MenuItem("Wobble Run/Build Web")]
+        [MenuItem("Custard Dash/Build Web")]
         public static string Web()
         {
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;

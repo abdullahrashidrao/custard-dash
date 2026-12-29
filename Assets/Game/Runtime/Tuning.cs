@@ -4,7 +4,7 @@ using WobbleRun.Rules;
 namespace WobbleRun
 {
     /// <summary>The one place for every number that affects feel. Edit it in the Inspector or with the in-game sliders.</summary>
-    [CreateAssetMenu(menuName = "Wobble Run/Tuning", fileName = "Tuning")]
+    [CreateAssetMenu(menuName = "Custard Dash/Tuning", fileName = "Tuning")]
     public class Tuning : ScriptableObject
     {
         public TuningData rules = new TuningData();

@@ -4,14 +4,14 @@ using UnityEngine;
 
 namespace WobbleRun.EditorTools
 {
-    /// <summary>Makes the game scene, the Tuning asset and the player settings. Menu: Wobble Run > Build Scene.</summary>
+    /// <summary>Makes the game scene, the Tuning asset and the player settings. Menu: Custard Dash > Build Scene.</summary>
     public static class SceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/Game.unity";
         const string TuningPath = "Assets/Game/Tuning.asset";
         const string MaterialPath = "Assets/Game/Unlit.mat";
 
-        [MenuItem("Wobble Run/Build Scene")]
+        [MenuItem("Custard Dash/Build Scene")]
         public static string Build()
         {
             var tuning = AssetDatabase.LoadAssetAtPath<Tuning>(TuningPath);
@@ -46,7 +46,7 @@ namespace WobbleRun.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
-            PlayerSettings.productName = "Wobble Run";
+            PlayerSettings.productName = "Custard Dash";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

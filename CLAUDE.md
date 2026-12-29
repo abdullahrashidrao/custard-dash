@@ -1,4 +1,4 @@
-# Wobble Run
+# Custard Dash
 
 A one-finger endless runner for Android and iPhone, made in Unity 6 (2D). A chicken runs across a giant bowl of custard. Hit the custard and it goes hard. Leave it alone and it goes soft and she sinks.
 

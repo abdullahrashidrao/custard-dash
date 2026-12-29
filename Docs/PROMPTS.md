@@ -7,7 +7,7 @@ Paste one prompt, let Claude Code finish it, and play the result on your phone. 
 Done when: The chicken shows on your own phone.
 
 ```text
-Read CLAUDE.md and Docs/GAME_DESIGN.md first. We are building Wobble Run in Unity, one step at a time. This is step 1: set up the project.
+Read CLAUDE.md and Docs/GAME_DESIGN.md first. We are building Custard Dash in Unity, one step at a time. This is step 1: set up the project.
 
 1. Check what this computer already has: the Unity plugin's using-unity skill, the Unity CLI, a Unity 6 Editor with Android and Web build support, and Git. Show me a short list of what is missing. Ask me once before you install anything or accept Unity's terms. I sign in to Unity myself, with the free Personal license.
 2. Create a 2D URP project named WobbleRun inside this folder, with --no-cloud. Do not add accounts, analytics or Remote Config.
@@ -230,7 +230,7 @@ Step 12: privacy and the store page.
 3. Write the store page: a title up to 30 characters, a short description up to 80, and a long description. Do not write "For Kids", because Apple keeps those words for its Kids Category. Do not promise anything the game does not do.
 4. Make the pictures: five landscape screenshots from the real game with a few words on each, and Google's feature graphic. The first one shows hard custard and soft custard side by side.
 5. Plan a 20-second video from real play: the shots, in order, with seconds.
-6. Search both stores for names close to "Wobble Run" and show me what you find.
+6. Search both stores for names close to "Custard Dash" and show me what you find.
 
 Put everything in a folder called Store, with a checklist of what I must type or upload myself. Do not submit anything.
 ```

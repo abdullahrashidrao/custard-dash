@@ -3,7 +3,7 @@ namespace WobbleRun
     /// <summary>Every word the player sees, in one place, so other languages can be added later.</summary>
     public static class Words
     {
-        public const string Title = "Wobble Run";
+        public const string Title = "Custard Dash";
         public const string Play = "PLAY";
         public const string Daily = "Daily Bowl";
         public const string Characters = "Characters";
@@ -41,7 +41,7 @@ namespace WobbleRun
         public const string BreakBody = "You have played for a while. Stretch your legs!";
         public const string Ok = "OK";
         public const string Copied = "Copied!";
-        public const string ShareText = "I scored {0} in today's Wobble Run Daily Bowl ({1})!";
+        public const string ShareText = "I scored {0} in today's Custard Dash Daily Bowl ({1})!";
         public const string TesterStats = "Runs today {0}   Longest run {1} m";
         public const string RunCherries = "{0} cherries";
         public const string Missions = "Missions";
@@ -105,7 +105,7 @@ namespace WobbleRun
         public const string HitAreas = "Hit areas";
         public const string Close = "Close";
         public const string AboutText =
-            "Wobble Run\n\nMade with Unity.\n\nPrivacy: this game collects nothing. " +
+            "Custard Dash\n\nMade with Unity.\n\nPrivacy: this game collects nothing. " +
             "No accounts, no ads tracking, no data leaves your phone. Your scores and settings are saved only on this phone.";
 
         public static readonly string[] CharacterNames = { "Chicken", "Duck", "Grandma", "Sumo", "Astronaut" };

@@ -777,6 +777,8 @@ namespace WobbleRun
             world.bestX = 0f;
             custard.SetLook(Flavour.Custard, Zone.Warm, true);
             bg.SetFlavour(Flavour.Custard, true);
+            float roomW = Mathf.Min(1200f, safe.rect.width - 600f);
+            homeTitle.rectTransform.sizeDelta = new Vector2(Mathf.Max(600f, roomW), 200f);
             float lf = LevelProgress(Save.data.xp, out int hl);
             SetLevelBar(homeLevel, homeLevelFill, hl, lf);
             homeCherries.text = Save.data.cherries.ToString();
@@ -909,6 +911,13 @@ namespace WobbleRun
             home = Ui.Fill(Ui.Rect("Home", safe)).gameObject;
             var title = Ui.Label("Title", home.transform, Words.Title, 170, Color.white);
             Ui.Place(title.rectTransform, 0.5f, 1, 0, -50, 1200, 200);
+            // On square screens the title shrinks, so it never covers the best score or the cherries.
+            title.horizontalOverflow = HorizontalWrapMode.Wrap;
+            title.verticalOverflow = VerticalWrapMode.Truncate; // one line only: shrink rather than wrap
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 90;
+            title.resizeTextMaxSize = 170;
+            homeTitle = title;
             // Five quick taps on the title open the tuning sliders.
             var titleBtn = title.gameObject.AddComponent<Button>();
             title.raycastTarget = true;
@@ -975,7 +984,7 @@ namespace WobbleRun
             Ui.Place((RectTransform)back.transform, 0, 1, 30, -30, 220, 110);
         }
 
-        Text missionsDoneLabel;
+        Text missionsDoneLabel, homeTitle;
 
         void OpenMissions()
         {

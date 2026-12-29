@@ -1,4 +1,4 @@
-# Wobble Run: game design
+# Custard Dash: game design
 
 All values are starting values. They go in the `Tuning` asset, and we change them after playing.
 

@@ -1,6 +1,7 @@
-# Wobble Run
+# Custard Dash
 
 A one-finger endless runner made in Unity 6.7 (2D, URP). A chicken in red boots runs across a giant bowl of custard.
+It was called Wobble Run while we built it; the folder and the code still use that name.
 Tap and the custard goes hard under her. Let go and it goes soft and she sinks. Hold to swim up. Panic-tap under the custard and she gets stuck.
 
 ## Open it
@@ -10,9 +11,9 @@ Tap and the custard goes hard under her. Let go and it goes soft and she sinks. 
 
 ## Menus (Unity top bar)
 
-- **Wobble Run > Build Scene**: rebuilds the scene and player settings.
-- **Wobble Run > Build Android APK (test)**: makes `Builds/Android/WobbleRun.apk`.
-- **Wobble Run > Build Web**: makes `Builds/Web` (open `index.html` through a local web server).
+- **Custard Dash > Build Scene**: rebuilds the scene and player settings.
+- **Custard Dash > Build Android APK (test)**: makes `Builds/Android/CustardDash.apk`.
+- **Custard Dash > Build Web**: makes `Builds/Web` (open `index.html` through a local web server).
 
 ## Hidden tools
 
@@ -23,6 +24,6 @@ and in development builds "Robot plays" (the test robot plays the real game) and
 
 - `Assets/Game/Rules`: game rules in plain C# (movement, air, stuck, spoon, score, course maker, test robot). No UnityEngine.
 - `Assets/Game/Runtime`: drawing, sound, input, saving, screens.
-- `Assets/Game/Tests/EditMode`: 33 tests, including the robot on 1,000 courses, 60 Daily Bowls and 200 courses per character.
+- `Assets/Game/Tests/EditMode`: 61 tests, including the robot on 1,000 courses, 60 Daily Bowls and 200 courses per character.
 - `Assets/Game/Tuning.asset`: every number that affects feel.
 - `Docs/`: the design (`GAME_DESIGN.md`) and the step prompts (`PROMPTS.md`).
