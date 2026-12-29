@@ -13,6 +13,7 @@ Tap and the custard goes hard under her. Let go and it goes soft and she sinks. 
 
 - **Custard Dash > Build Scene**: rebuilds the scene and player settings.
 - **Custard Dash > Build Android APK (test)**: makes `Builds/Android/CustardDash.apk`.
+- **Custard Dash > Make App Icon**: draws the phone icon from the chicken and cherry sprites into `Assets/Art/Icon`, and turns off the Unity start logo.
 - **Custard Dash > Build Web**: makes `Builds/Web` (open `index.html` through a local web server).
 
 ## Hidden tools
