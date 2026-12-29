@@ -10,7 +10,7 @@ All values are starting values. They go in the `Tuning` asset, and we change the
 
 ## Levels
 
-A button under PLAY changes the level: **Easy** (green, the start for new players), **Medium** (orange) and **Hard** (purple). Medium is every number in this file as it is. The Daily Bowl is always Medium, so everyone plays the same bowl. The robot checks every course with the level's own numbers, so every level can always be finished.
+A button under PLAY changes the level: **Easy** (green, the start for new players), **Medium** (orange) and **Hard** (purple). Medium is every number in this file as it is. The Daily Bowl is always Medium, so everyone plays the same bowl. Each level keeps its own best score and best distance (the best flag in the custard); the home screen shows the best of the level chosen. The Daily Bowl counts for Medium, and a best from before levels became the Medium best. The robot checks every course with the level's own numbers, so every level can always be finished.
 
 | | Easy | Medium | Hard |
 | --- | --- | --- | --- |

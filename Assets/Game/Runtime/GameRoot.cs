@@ -146,6 +146,17 @@ namespace WobbleRun
             world.active = active;
         }
 
+        // Each level keeps its own best. The Daily Bowl is played on Medium, so it counts for Medium.
+        int PlayedLevel => daily ? (int)Difficulty.Medium : Mathf.Clamp(Save.data.difficulty, 0, Difficulties.Count - 1);
+        int BestScore => Save.data.levelBestScore[PlayedLevel];
+        int BestMetres => Save.data.levelBestMetres[PlayedLevel];
+
+        void ShowHomeBest()
+        {
+            int b = Save.data.levelBestScore[Mathf.Clamp(Save.data.difficulty, 0, Difficulties.Count - 1)];
+            homeBest.text = b > 0 ? string.Format(Words.ScoreLine, b).Replace("Score", "Best") : "";
+        }
+
         static Color LevelColor(int d) => d == 0 ? Art.Hex(0x5DB84A) : (d == 1 ? Art.Hex(0xF29B2E) : Art.Hex(0x9B3FB5));
 
         void ShowLevel()
@@ -162,6 +173,7 @@ namespace WobbleRun
             Save.Write();
             ShowLevel();
             SetLevel((Difficulty)Save.data.difficulty);
+            ShowHomeBest();
         }
 
         void NewRun(bool isDaily)
@@ -173,7 +185,7 @@ namespace WobbleRun
             run = new RunSim(seed, R, ch);
             world.ResetView();
             world.chickenTint = Tint(ch.id);
-            world.bestX = Save.data.bestMetres;
+            world.bestX = BestMetres;
             custard.SetLook(Flavour.Custard, Zone.Warm, true);
             bg.SetFlavour(Flavour.Custard, true);
             passedBest = false;
@@ -507,9 +519,10 @@ namespace WobbleRun
             d.runsToday++;
             if (run.Metres > d.longestRun) d.longestRun = run.Metres;
             d.cherries += run.cherriesTaken;
-            newBest = run.Score > d.bestScore;
-            if (newBest) d.bestScore = run.Score;
-            if (run.Metres > d.bestMetres) d.bestMetres = run.Metres;
+            int playedLv = PlayedLevel;
+            newBest = run.Score > d.levelBestScore[playedLv];
+            if (newBest) d.levelBestScore[playedLv] = run.Score;
+            if (run.Metres > d.levelBestMetres[playedLv]) d.levelBestMetres[playedLv] = run.Metres;
             if (daily)
             {
                 if (d.dailyDate != today) { d.dailyDate = today; d.dailyBest = 0; }
@@ -549,14 +562,14 @@ namespace WobbleRun
             overT = 0f;
             overTitle.text = run.reason == EndReason.Air ? Words.LostAir : (run.reason == EndReason.Hit ? Words.LostHit : Words.LostSpoon);
             overScore.text = string.Format(Words.ScoreLine, run.Score) + "    " + string.Format(Words.Metres, run.Metres) + "    " + string.Format(Words.RunCherries, run.cherriesTaken);
-            overBest.text = newBest ? Words.NewBest : string.Format(Words.ScoreLine, Save.data.bestScore).Replace("Score", "Best");
+            overBest.text = newBest ? Words.NewBest : string.Format(Words.ScoreLine, BestScore).Replace("Score", "Best");
             overStats.text = string.Format(Words.TesterStats, Save.data.runsToday, Save.data.longestRun);
             overMissions.text = OverMissionText();
             hudCombo.text = "";
             for (int i = 0; i < 3; i++) powerIcons[i].gameObject.SetActive(false);
             rushBar.SetActive(false);
-            if (!newBest && Save.data.bestMetres - run.Metres > 0 && Save.data.bestMetres - run.Metres <= Mathf.Max(60, Save.data.bestMetres / 4))
-                overBest.text = string.Format(Words.ToBest, Save.data.bestMetres - run.Metres);
+            if (!newBest && BestMetres - run.Metres > 0 && BestMetres - run.Metres <= Mathf.Max(60, BestMetres / 4))
+                overBest.text = string.Format(Words.ToBest, BestMetres - run.Metres);
             levelAnimT = 0f;
             SetLevelBar(overLevel, overLevelFill, levelStart, levelFrom);
             overShare.gameObject.SetActive(daily);
@@ -919,7 +932,7 @@ namespace WobbleRun
             float lf = LevelProgress(Save.data.xp, out int hl);
             SetLevelBar(homeLevel, homeLevelFill, hl, lf);
             homeCherries.text = Save.data.cherries.ToString();
-            homeBest.text = Save.data.bestScore > 0 ? string.Format(Words.ScoreLine, Save.data.bestScore).Replace("Score", "Best") : "";
+            ShowHomeBest();
             sfx.SetScrape(0f);
             sfx.SetUnder(false, tuning.musicUnderCutoff);
             sfx.SetPitch(1f);

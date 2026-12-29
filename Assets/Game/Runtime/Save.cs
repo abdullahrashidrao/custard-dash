@@ -9,7 +9,9 @@ namespace WobbleRun
         public int version = 1;
         public int cherries;
         public int bestScore;
-        public int bestMetres;
+        public int bestMetres;                  // old single best, from before levels (kept so old saves still read)
+        public int[] levelBestScore;            // one best for each level: Easy, Medium, Hard
+        public int[] levelBestMetres;
         public int dailyDate;
         public int dailyBest;
         public int unlockedMask = 1; // chicken is free
@@ -49,6 +51,15 @@ namespace WobbleRun
             if (data.missionSlots == null || data.missionSlots.Length != 3) { data.missionSlots = new[] { 0, 1, 2 }; data.nextMission = 3; }
             if (data.nextMission < 3) data.nextMission = 3;
             if (data.xp < 0) data.xp = 0;
+            if (data.levelBestScore == null || data.levelBestScore.Length != 3 || data.levelBestMetres == null || data.levelBestMetres.Length != 3)
+            {
+                // Saves from before levels: that best was played on Medium.
+                data.levelBestScore = new int[3];
+                data.levelBestMetres = new int[3];
+                data.levelBestScore[1] = data.bestScore;
+                data.levelBestMetres[1] = data.bestMetres;
+            }
+            if (data.difficulty < 0 || data.difficulty > 2) data.difficulty = 0;
         }
 
         public static SaveData TryParse(string json)
