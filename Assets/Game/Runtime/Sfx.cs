@@ -75,6 +75,18 @@ namespace WobbleRun
         public void SetMusic(bool on) { musicOn = on; music.mute = !on; }
         public void SetPitch(float pitch) { if (music != null) music.pitch = pitch; }
 
+        /// <summary>Plays a sound at a set pitch (1 = normal), for the cherry chime.</summary>
+        public void PlayAt(Snd s, float pitch, float volume = 1f)
+        {
+            if (!soundsOn || clips == null) return;
+            var v = voices[nextVoice];
+            nextVoice = (nextVoice + 1) % voices.Length;
+            v.pitch = pitch;
+            v.volume = volume;
+            v.clip = clips[(int)s];
+            v.Play();
+        }
+
         public void Play(Snd s, float pitchJitter = 0f, float volume = 1f)
         {
             if (!soundsOn || clips == null) return;

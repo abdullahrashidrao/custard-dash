@@ -55,7 +55,7 @@ namespace WobbleRun.Rules
         }
     }
 
-    public enum ObstacleKind { Biscuit, Strawberry, Ladle, Raisins, Whisk }
+    public enum ObstacleKind { Biscuit, Strawberry, Ladle, Raisins, Whisk, Fish }
 
     public struct Obstacle
     {
@@ -70,6 +70,8 @@ namespace WobbleRun.Rules
         public float Left => x - halfWidth;
         public float Right => x + halfWidth;
         public bool ForcesUnder => kind == ObstacleKind.Biscuit || kind == ObstacleKind.Ladle;
+        public bool Moves => kind == ObstacleKind.Whisk || kind == ObstacleKind.Fish;
+        public const int KindCount = 6;
 
         public static Obstacle Make(ObstacleKind k, float left, TuningData t)
         {
@@ -80,6 +82,7 @@ namespace WobbleRun.Rules
                 case ObstacleKind.Strawberry: hw = t.strawberryRadius; break;
                 case ObstacleKind.Ladle: hw = t.ladleWidth * 0.5f; break;
                 case ObstacleKind.Raisins: hw = t.raisinWidth * 0.5f; break;
+                case ObstacleKind.Fish: hw = t.fishRadius; break;
                 default: hw = t.whiskRadius; break;
             }
             return new Obstacle { kind = k, x = left + hw, halfWidth = hw };
@@ -90,6 +93,27 @@ namespace WobbleRun.Rules
             float mid = (t.whiskHigh + t.whiskLow) * 0.5f;
             float amp = (t.whiskHigh - t.whiskLow) * 0.5f;
             return mid + amp * (float)Math.Cos(2.0 * Math.PI * (time + phase) / t.whiskPeriod);
+        }
+
+        /// <summary>The fish's height: a leap up out of the custard and back down, then hidden (NaN).</summary>
+        public float FishY(float time, TuningData t)
+        {
+            float period = t.fishJump + t.fishRest;
+            float u = (float)((time + phase) % period);
+            if (u < 0f) u += period;
+            if (u >= t.fishJump) return float.NaN;
+            float k = u / t.fishJump;
+            return t.fishLow + (t.fishHigh - t.fishLow) * 4f * k * (1f - k);
+        }
+
+        /// <summary>The fish's speed up (m/s), for drawing it nose first.</summary>
+        public float FishVy(float time, TuningData t)
+        {
+            float period = t.fishJump + t.fishRest;
+            float u = (float)((time + phase) % period);
+            if (u < 0f) u += period;
+            float k = u / t.fishJump;
+            return (t.fishHigh - t.fishLow) * 4f * (1f - 2f * k) / t.fishJump;
         }
 
         /// <summary>
@@ -109,6 +133,12 @@ namespace WobbleRun.Rules
                     return RectClearance(cx, cy, Left + shrink, Right - shrink, -far, t.raisinTop - shrink) - r;
                 case ObstacleKind.Strawberry:
                     return CircleClearance(cx, cy, x, t.strawberryY, t.strawberryRadius - shrink) - r;
+                case ObstacleKind.Fish:
+                {
+                    float fy = FishY(time, t);
+                    if (float.IsNaN(fy)) return far; // hidden under the bowl
+                    return CircleClearance(cx, cy, x, fy, t.fishRadius - shrink) - r;
+                }
                 default:
                     return CircleClearance(cx, cy, x, WhiskY(time, t), t.whiskRadius - shrink) - r;
             }

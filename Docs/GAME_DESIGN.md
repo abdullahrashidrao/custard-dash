@@ -53,6 +53,7 @@ No air, hitting an obstacle, or the spoon. Then: a short funny moment (under 0.7
 | Ladle | 2.0 m wide, from above the screen down to y = 0.3 | Below -0.3 |
 | Raisins | 3.0 m wide, on the bottom, up to y = -2.9 | Above -2.3 |
 | Whisk | Circle, radius 0.5 m, moves up and down from y = 1 to y = -3 in 4 s | Wherever the whisk is not |
+| Gummy fish | Circle, radius 0.55 m. Leaps from y = -3.1 up to y = 1.9 and back in 1.3 s, then hides under the bowl for 1.3 s | On top while it is down or hidden, or just under the custard while it leaps |
 
 ## Making a course
 
@@ -60,7 +61,7 @@ No air, hitting an obstacle, or the spoon. Then: a short funny moment (under 0.7
 | --- | --- | --- | --- | --- |
 | 0 to 100 m | Warm | Normal | Normal | Biscuit, strawberry |
 | 100 to 200 m | Warm | Normal | Normal | Add ladle and raisins |
-| 200 to 300 m | Hot | 1.4 times | Normal | Same |
+| 200 to 300 m | Hot | 1.4 times | Normal | Add gummy fish |
 | 300 to 400 m | Hot | 1.4 times | Normal | Add whisk |
 | 400 to 600 m | Cold | 0.7 times | 0.7 times | All |
 | After 600 m | Hot or cold, changing every 40 m | As above | As above | All |
@@ -69,7 +70,7 @@ The first obstacle is at 30 m. Spacing, measured in seconds of running from the 
 
 - 2.4 s at the start, shrinking evenly to 1.8 s at 600 m, then it stays there.
 - At least 3.4 s between two obstacles that both force her under (biscuit or ladle). Otherwise she cannot breathe.
-- At least 2.2 s before and after a whisk.
+- At least 2.2 s before and after a whisk or a gummy fish.
 - In cold custard, divide every gap by 0.7.
 - Never put a biscuit wall and raisins in the same place. There is no room between them.
 
@@ -128,6 +129,13 @@ One power-up comes every 6 to 10 obstacles, after 60 m. It sits 1.75 m in front 
 - No obstacles come until the longest possible flight is over (every flap used at the top), plus 0.5 s. The robot checks the course as if she never bounced, so every course can still be finished.
 - The first bounce in a run shows "Tap to flap!".
 
+## C-U-S-T-A-R-D
+
+- Gold letter badges sit on the safe path: one in front of every second obstacle (after 40 m), and one at the top of every jelly bounce. About 11 in 1,000 m.
+- A badge always shows the next letter she needs, so the letters come in order and a missed badge only costs time. The word shows under the gold bar: grey letters turn gold.
+- Each letter: 10 points. The seventh spells the word: "C-U-S-T-A-R-D!", 200 points, 25 cherries and a Golden Rush. Then a new word starts.
+- A player who takes every badge spells it at about 430 m.
+
 ## Air bubbles
 
 - In long gaps between obstacles (at least 9 m of plain custard, after 40 m), 6 in 10 gaps get a big air bubble deep down, at y = -2.3. They come from their own random numbers, so they never change which obstacles come.
@@ -141,7 +149,7 @@ The rules never change, but the look does: every 1,000 m the bowl changes from c
 ## Reasons to play again
 
 - **Best flag:** a flag stands where her longest run ended. Passing it shows "Farther than ever!"
-- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses", "Fill the Golden Rush", "Bounce on a jelly", "Pop 2 air bubbles"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
+- **Missions:** three goals at a time, each for one run (for example "Run 150 m", "Grab 15 cherries", "Get 2 near misses", "Fill the Golden Rush", "Bounce on a jelly", "Pop 2 air bubbles", "Grab 3 letters"). A finished mission gives 25 to 75 cherries and is replaced by the next one. They get slowly harder. There are no timers.
 - **Sticker book:** 16 stickers, each earned once by doing something in one run. Each new sticker gives 20 cherries. Nothing is random: the same deed always gives the same sticker, so it is not a loot box. The book shows the missing stickers as dark shapes with their goal.
 
   | Sticker | Goal |
@@ -186,6 +194,7 @@ A thin biscuit is a biscuit wall with a visible crack (25% of biscuits after 100
 
 - Stomp: a deep, short "thup", slightly different each time. Sink: a soft gulp. Stuck: a dry crack.
 - Music becomes quiet and muffled while she is under.
+- Cherry chime: cherries taken less than 0.7 s apart climb a major scale, so a line of cherries plays a little tune.
 - Short buzz on each stomp, long buzz when stuck. Both can be turned off.
 
 ## Money (step 11)

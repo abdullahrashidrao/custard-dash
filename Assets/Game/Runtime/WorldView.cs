@@ -32,7 +32,7 @@ namespace WobbleRun
         public SpriteRenderer chicken;
         SpriteRenderer stuckBlock, spoon, spoonShadow;
         readonly SpriteRenderer[] bubbles = new SpriteRenderer[3];
-        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers, goldens, jellies, airBubbles;
+        Pool biscuits, ladles, raisins, berries, whisks, cherries, powers, goldens, jellies, airBubbles, fishes;
         readonly SpriteRenderer[] flapDots = new SpriteRenderer[3];
         float boingT = 9f; // time since the last bounce, for the jelly's wobble
         SpriteRenderer shieldBubble, magnetRing, flagPole, flagCloth, rushGlow;
@@ -93,6 +93,7 @@ namespace WobbleRun
                 Art.NewSprite("Head", root, Art.Whisk, 0).transform.localPosition = new Vector3(0, 0.25f, 0);
                 return root;
             });
+            fishes = new Pool(() => Art.NewSprite("Fish", transform, Art.Fish, 0).transform);
             cherries = new Pool(() => Art.NewSprite("Cherry", transform, Art.Cherry, 5).transform);
             goldens = new Pool(() =>
             {
@@ -326,7 +327,7 @@ namespace WobbleRun
             }
 
             // Obstacles
-            biscuits.Begin(); ladles.Begin(); raisins.Begin(); berries.Begin(); whisks.Begin();
+            biscuits.Begin(); ladles.Begin(); raisins.Begin(); berries.Begin(); whisks.Begin(); fishes.Begin();
             var obs = run.course.obstacles;
             for (int i = 0; i < obs.Count; i++)
             {
@@ -353,6 +354,26 @@ namespace WobbleRun
                         bt.position = new Vector3(o.x, T.strawberryY + 0.1f, 0f);
                         bt.rotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 2f + o.x) * 6f);
                         break;
+                    case ObstacleKind.Fish:
+                    {
+                        float fy = o.FishY(run.time, T);
+                        if (float.IsNaN(fy)) break; // hidden under the bowl
+                        var ft = fishes.Next();
+                        ft.position = new Vector3(o.x, fy, 0f);
+                        float vy = o.FishVy(run.time, T);
+                        ft.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(vy, 3f) * Mathf.Rad2Deg);
+                        // A splash where it leaves and enters the custard.
+                        if (dt > 0f)
+                        {
+                            float before = o.FishY(run.time - dt, T);
+                            if (!float.IsNaN(before) && (before - T.surfaceY) * (fy - T.surfaceY) < 0f)
+                            {
+                                Splash(o.x, T.surfaceY, 7, 4.5f, null, true);
+                                custard.Poke(o.x, vy > 0f ? 1.4f : -1.4f, 0.6f);
+                            }
+                        }
+                        break;
+                    }
                     case ObstacleKind.Whisk:
                         var wt = whisks.Next();
                         wt.position = new Vector3(o.x, o.WhiskY(run.time, T), 0f);
@@ -360,7 +381,7 @@ namespace WobbleRun
                         break;
                 }
             }
-            biscuits.End(); ladles.End(); raisins.End(); berries.End(); whisks.End();
+            biscuits.End(); ladles.End(); raisins.End(); berries.End(); whisks.End(); fishes.End();
 
             // Cherries. Taken ones fly to her for a moment (far ones too, with the magnet).
             cherries.Begin(); goldens.Begin();
@@ -549,6 +570,12 @@ namespace WobbleRun
                         case ObstacleKind.Raisins: Box(debugLines[used++], o.Left + k, o.Right - k, T.bowlBottomY, T.raisinTop - k); break;
                         case ObstacleKind.Strawberry: Circle(debugLines[used++], o.x, T.strawberryY, T.strawberryRadius - k, 0f, 0f); break;
                         case ObstacleKind.Whisk: Circle(debugLines[used++], o.x, o.WhiskY(run.time, T), T.whiskRadius - k, 0f, 0f); break;
+                        case ObstacleKind.Fish:
+                        {
+                            float fy = o.FishY(run.time, T);
+                            if (!float.IsNaN(fy)) Circle(debugLines[used++], o.x, fy, T.fishRadius - k, 0f, 0f);
+                            break;
+                        }
                     }
                 }
             }

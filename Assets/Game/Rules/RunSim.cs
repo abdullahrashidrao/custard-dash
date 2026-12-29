@@ -24,6 +24,8 @@ namespace WobbleRun.Rules
         Golden = 1 << 15,
         Bounce = 1 << 16,
         Bubble = 1 << 17,
+        Letter = 1 << 18,
+        Word = 1 << 19,
     }
 
     /// <summary>One run: movement, course, spoon, score and how it ends. Step at 60 per second.</summary>
@@ -75,6 +77,13 @@ namespace WobbleRun.Rules
         public int bounces, flaps, bubblesTaken;
         public float lastBubbleX, lastBubbleY;
         int firstJelly, firstBubble;
+
+        // C-U-S-T-A-R-D
+        public int letters;       // letters of the current word (0 to 6)
+        public int lettersTotal;  // every letter taken this run
+        public int words;         // times the whole word was spelled
+        public float lastLetterX, lastLetterY;
+        int firstLetter;
 
         public RunnerEvents runnerEvents; // collected since ClearEvents
         public RunEvents runEvents;
@@ -170,6 +179,46 @@ namespace WobbleRun.Rules
             CheckCherries();
             CheckPowerUps();
             CheckBubbles();
+            CheckLetters();
+        }
+
+        void CheckLetters()
+        {
+            var list = course.letters;
+            float reach = magnetT > 0f ? t.magnetReach : t.hitRadius + t.pickReach;
+            for (int i = firstLetter; i < list.Count; i++)
+            {
+                var l = list[i];
+                if (l.x > x + reach) break;
+                if (l.x < x - reach) { if (i == firstLetter) firstLetter++; continue; }
+                if (l.taken) continue;
+                float dx = l.x - x, dy = l.y - runner.y;
+                if (dx * dx + dy * dy > reach * reach) continue;
+                l.taken = true;
+                l.takenAt = time;
+                list[i] = l;
+                TakeLetter(l.x, l.y);
+            }
+        }
+
+        /// <summary>The next letter of the word. The last one spells it: big bonus, cherries and a Golden Rush. Public for tests.</summary>
+        public void TakeLetter(float lx, float ly)
+        {
+            lettersTotal++;
+            letters++;
+            lastLetterX = lx; lastLetterY = ly;
+            runEvents |= RunEvents.Letter;
+            if (letters >= Word.Length)
+            {
+                letters = 0;
+                words++;
+                cherriesTaken += t.wordCherries;
+                AddBonus(t.pointsWord, lx, ly + 1f);
+                runEvents |= RunEvents.Word;
+                StartRush();
+                return;
+            }
+            AddBonus(t.pointsLetter, lx, ly + 0.8f);
         }
 
         void CheckJellies()

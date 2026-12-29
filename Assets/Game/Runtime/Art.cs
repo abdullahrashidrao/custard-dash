@@ -16,7 +16,7 @@ namespace WobbleRun
         public static Sprite ChickenStomp, ChickenSink, ChickenRise, ChickenStuck;
         public static Sprite Biscuit, Ladle, Raisins, Strawberry, Whisk, Spoon, HardCustard, Cherry, Bubble, Drop;
         public static Sprite White, Circle, SoftCircle, RoundFill, RoundLine, Triangle, Gear, Tile, Crack, Ring;
-        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll, StickerIcon, GoldenCherry, ChocoBowl, JellyBowl, Jelly;
+        public static Sprite Shield, AirBottle, Magnet, Pennant, Star, Scroll, StickerIcon, GoldenCherry, ChocoBowl, JellyBowl, Jelly, Fish, Badge;
         public static readonly Color Gold = Hex(0xFFC21F);
         public static Sprite[] Powers;
         public static Material Unlit;
@@ -122,6 +122,26 @@ namespace WobbleRun
                     if (Dist(x, y, 34, 52) < 9f || Seg(x, y, 30, 34, 30, 44, 4f) < 0f) return jellyLight;
                     return y < 20 ? jellyDark : jellyPink;
                 }, 128f / 2.4f);
+            // Gummy fish: a green gummy with a tail, a shine and a big eye. Nose to the right.
+            Color gummy = Hex(0x7ED957), gummyDark = Hex(0x4FAF3A), gummyLight = Hex(0xC9F5B0);
+            Fish = Shape(128, (x, y) => Mathf.Min(
+                    Mathf.Sqrt(((x - 72f) / 44f) * ((x - 72f) / 44f) + ((y - 64f) / 30f) * ((y - 64f) / 30f)) * 30f - 30f,
+                    Poly(x, y, new[] { new Vector2(34, 64), new Vector2(8, 92), new Vector2(8, 36) })),
+                (x, y) =>
+                {
+                    if (Dist(x, y, 96, 70) < 8f) return Dist(x, y, 98, 72) < 3.5f ? Color.white : Brown;
+                    if (Dist(x, y, 70, 78) < 9f) return gummyLight;
+                    if (x < 30f) return gummyDark;
+                    return y < 50f ? gummyDark : gummy;
+                }, 128f / 1.5f);
+            // Letter badge: a round gold coin with a cream middle (the letter is written on top).
+            Badge = Shape(128, (x, y) => Dist(x, y, 64, 64) - 56f,
+                (x, y) =>
+                {
+                    float d = Dist(x, y, 64, 64);
+                    if (d < 42f) return Dist(x, y, 46, 84) < 9f ? Color.white : Cream;
+                    return d < 48f ? Hex(0xE89B0C) : Gold;
+                }, 128f);
             ChocoBowl = MakeBowl(Hex(0x9A5A2E), Hex(0xC98A55));
             JellyBowl = MakeBowl(Hex(0xFF5C8A), Hex(0xFFA3BE));
             // Sticker book button: a cream sticker with a red heart and a peeled corner.

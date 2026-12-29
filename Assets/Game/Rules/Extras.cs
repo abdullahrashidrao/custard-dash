@@ -47,7 +47,21 @@ namespace WobbleRun.Rules
         public float takenAt;
     }
 
-    public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo, Rush, Bounces, Bubbles }
+    /// <summary>A letter badge on the safe path. Taking it gives the next letter of C-U-S-T-A-R-D.</summary>
+    public struct LetterToken
+    {
+        public float x, y;
+        public bool taken;
+        public float takenAt;
+    }
+
+    public static class Word
+    {
+        public const string Letters = "CUSTARD";
+        public static int Length => Letters.Length;
+    }
+
+    public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo, Rush, Bounces, Bubbles, Letters }
 
     /// <summary>A goal for one run. Finishing it gives cherries and a new goal. No timers.</summary>
     public struct Mission
@@ -65,7 +79,7 @@ namespace WobbleRun.Rules
         {
             MissionKind.Distance, MissionKind.Cherries, MissionKind.NearMisses, MissionKind.PowerUps,
             MissionKind.Bottoms, MissionKind.Score, MissionKind.Combo, MissionKind.Rush,
-            MissionKind.Bounces, MissionKind.Bubbles,
+            MissionKind.Bounces, MissionKind.Bubbles, MissionKind.Letters,
         };
 
         /// <summary>Mission number n. The same number is always the same mission. They get harder slowly.</summary>
@@ -86,6 +100,7 @@ namespace WobbleRun.Rules
                 case MissionKind.Rush: target = Cap(1 + level, 4); break;
                 case MissionKind.Bounces: target = Cap(1 + level, 5); break;
                 case MissionKind.Bubbles: target = Cap(2 + 2 * level, 12); break;
+                case MissionKind.Letters: target = Cap(3 + 2 * level, 14); break;
                 default: target = Cap(2 + level, t.comboMax); break;
             }
             return new Mission { number = n, kind = kind, target = target, reward = 25 + 10 * Cap(level, 5) };
@@ -104,6 +119,7 @@ namespace WobbleRun.Rules
                 case MissionKind.Rush: return run.rushes;
                 case MissionKind.Bounces: return run.bounces;
                 case MissionKind.Bubbles: return run.bubblesTaken;
+                case MissionKind.Letters: return run.lettersTotal;
                 default: return run.bestCombo;
             }
         }

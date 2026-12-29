@@ -30,6 +30,18 @@ namespace WobbleRun
         float dieY;
         int titleTaps; float titleTapT;
         int runCherriesShown = -1, metresShown = -1, scoreShown = -1;
+
+        // C-U-S-T-A-R-D: the word on the HUD and the letter badges in the world
+        readonly Text[] letterSlots = new Text[7];
+        readonly float[] letterPulse = new float[7];
+        readonly Image[] badges = new Image[3];
+        readonly Text[] badgeLetters = new Text[3];
+        static readonly string[] LetterText = { "C", "U", "S", "T", "A", "R", "D" };
+        int lettersShown = -1;
+        // Cherry chime: cherries close together climb a major scale.
+        static readonly float[] Chime = { 1f, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f, 1.888f, 2f };
+        float lastCherryT = -9f;
+        int chimeStep;
         int previewSeed = 1;
         public bool autopilot;
         bool autoDown, autoBreathing;
@@ -154,7 +166,8 @@ namespace WobbleRun
                 missionDoneText[i] = string.Format(Words.MissionDone, missions[i].reward);
             }
             acc = 0f; freeze = 0f; kick = 0f; heartT = 0f; zoneBannerT = 0f; autoDown = false; autoBreathing = false;
-            runCherriesShown = metresShown = scoreShown = -1;
+            runCherriesShown = metresShown = scoreShown = lettersShown = -1;
+            chimeStep = 0; lastCherryT = -9f;
             input.Reset();
             for (int i = 0; i < popups.Length; i++) { popups[i].gameObject.SetActive(false); popupT[i] = 9f; }
             ShowOnly(hud);
@@ -183,6 +196,7 @@ namespace WobbleRun
             custard.Tick(dt, CamLeft(), 1f);
             bg.Tick(cam.transform.position, dt);
             TickPopups(dt);
+            PlaceBadges();
             if (charsPanel.activeSelf) TickSwipe();
             if (adultPanel.activeSelf) TickAdult(dt);
         }
@@ -263,7 +277,12 @@ namespace WobbleRun
             }
             if ((e & RunnerEvents.PopOut) != 0) { sfx.Play(Snd.Pop); custard.Poke(x, 1.6f, 0.6f); world.Splash(x, R.surfaceY, 7, 5f); }
             if ((e & RunnerEvents.Surfaced) != 0 && (e & RunnerEvents.PopOut) == 0) world.Splash(x, R.surfaceY, 3, 3f, null, true);
-            if ((re & RunEvents.Cherry) != 0) sfx.Play(Snd.Cherry, 0.05f, 0.8f);
+            if ((re & RunEvents.Cherry) != 0)
+            {
+                chimeStep = run.time - lastCherryT < 0.7f ? Mathf.Min(chimeStep + 1, Chime.Length - 1) : 0;
+                lastCherryT = run.time;
+                sfx.PlayAt(Snd.Cherry, Chime[chimeStep], 0.8f);
+            }
             if ((re & RunEvents.Bonus) != 0)
             {
                 sfx.Play(Snd.Bonus, 0f, 0.7f);
@@ -374,6 +393,24 @@ namespace WobbleRun
                 Popup(Words.AirPlus, new Vector3(run.lastBubbleX, run.lastBubbleY + 2.2f, 0f));
                 world.Float(run.lastBubbleX, run.lastBubbleY, 8, new Color(0.85f, 0.97f, 1f), 2.5f);
             }
+            if ((re & RunEvents.Letter) != 0)
+            {
+                int got = (re & RunEvents.Word) != 0 ? Word.Length : run.letters;
+                sfx.PlayAt(Snd.Power, 0.9f + 0.06f * got, 0.8f);
+                Haptics.Buzz(tuning.shortBuzzMs);
+                Popup(LetterText[got - 1], new Vector3(run.lastLetterX, run.lastLetterY + 1.6f, 0f));
+                world.Splash(run.lastLetterX, run.lastLetterY, 8, 4f, Art.Gold, true);
+                letterPulse[got - 1] = 1f;
+            }
+            if ((re & RunEvents.Word) != 0)
+            {
+                sfx.Play(Snd.Mission);
+                SetZoneText(Words.Spelled);
+                zoneBanner.color = Art.Gold;
+                zoneBannerT = 2.5f;
+                for (int i = 0; i < letterPulse.Length; i++) letterPulse[i] = 1f;
+                world.Splash(x, run.runner.y, 20, 7f, Art.Gold, true);
+            }
             if ((re & RunEvents.ZoneChanged) != 0) custard.SetZone(run.zone);
             run.ClearEvents();
         }
@@ -392,6 +429,7 @@ namespace WobbleRun
                 case ObstacleKind.Biscuit: return Art.Hex(0xD9A35C);
                 case ObstacleKind.Strawberry: return Art.Boot;
                 case ObstacleKind.Raisins: return Art.Hex(0x7A3B22);
+                case ObstacleKind.Fish: return Art.Hex(0x7ED957);
                 default: return Art.Hex(0xC9D2D6); // ladle and whisk
             }
         }
@@ -558,6 +596,50 @@ namespace WobbleRun
 
         // ---------------- HUD, hints, popups ----------------
 
+        void UpdateLetters(float dt)
+        {
+            if (run.letters != lettersShown)
+            {
+                lettersShown = run.letters;
+                for (int i = 0; i < letterSlots.Length; i++)
+                    letterSlots[i].color = i < lettersShown ? Art.Gold : new Color(0.2f, 0.36f, 0.36f, 0.85f);
+            }
+            for (int i = 0; i < letterSlots.Length; i++)
+            {
+                if (letterPulse[i] <= 0f) continue;
+                letterPulse[i] = Mathf.Max(0f, letterPulse[i] - dt * 2f);
+                letterSlots[i].rectTransform.localScale = Vector3.one * (1f + 0.6f * letterPulse[i]);
+            }
+        }
+
+        /// <summary>Letter badges follow the world. Called after the camera moves, so they never lag behind.</summary>
+        void PlaceBadges()
+        {
+            int used = 0;
+            if (run == null || (state != State.Running && state != State.Countdown)) { HideBadges(0); return; }
+            var list = run.course.letters;
+            float left = CamLeft() - 1f, right = CamRight() + 1f;
+            for (int i = 0; i < list.Count && used < badges.Length; i++)
+            {
+                var l = list[i];
+                if (l.x < left || l.taken) continue;
+                if (l.x > right) break;
+                var b = badges[used++];
+                if (!b.gameObject.activeSelf) b.gameObject.SetActive(true);
+                var sp = cam.WorldToScreenPoint(new Vector3(l.x, l.y + Mathf.Sin(Time.time * 3f + l.x) * 0.1f, 0f));
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)hud.transform, sp, null, out var local);
+                b.rectTransform.anchoredPosition = local;
+                b.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(Time.time * 6f));
+                badgeLetters[used - 1].text = LetterText[run.letters];
+            }
+            HideBadges(used);
+        }
+
+        void HideBadges(int from)
+        {
+            for (int i = from; i < badges.Length; i++) if (badges[i].gameObject.activeSelf) badges[i].gameObject.SetActive(false);
+        }
+
         void UpdateHud(float dt)
         {
             if (run.Metres != metresShown) { metresShown = run.Metres; hudMetres.text = string.Format(Words.Metres, metresShown); }
@@ -574,6 +656,7 @@ namespace WobbleRun
             SetPower(0, run.shield, 1f);
             SetPower(1, run.airBottleT > 0f, run.airBottleT / R.airBottleTime);
             SetPower(2, run.magnetT > 0f, run.magnetT / R.magnetTime);
+            UpdateLetters(dt);
             rushFill.fillAmount = run.RushFill;
             if (run.rushT > 0f)
             {
@@ -920,6 +1003,22 @@ namespace WobbleRun
             rushIcon = Ui.Image("Star", rushBar.transform, Art.Star, Color.white);
             rushIcon.preserveAspect = true;
             Ui.Place(rushIcon.rectTransform, 0, 0.5f, 0, 0, 76, 76);
+            // The word, under the gold bar: grey letters light up gold as she takes them.
+            for (int i = 0; i < letterSlots.Length; i++)
+            {
+                letterSlots[i] = Ui.Label("Letter" + i, hud.transform, LetterText[i], 50, Color.white);
+                Ui.Place(letterSlots[i].rectTransform, 1, 1, -30 - (letterSlots.Length - 1 - i) * 50, -200, 50, 60);
+            }
+            // Letter badges that follow the world (only a few are ever on screen).
+            for (int i = 0; i < badges.Length; i++)
+            {
+                badges[i] = Ui.Image("Badge" + i, hud.transform, Art.Badge, Color.white);
+                Ui.Place(badges[i].rectTransform, 0.5f, 0.5f, 0, 0, 120, 120);
+                badgeLetters[i] = Ui.Label("L", badges[i].transform, "C", 72, Art.Brown, TextAnchor.MiddleCenter, false);
+                Ui.Fill(badgeLetters[i].rectTransform);
+                badges[i].raycastTarget = false; badgeLetters[i].raycastTarget = false;
+                badges[i].gameObject.SetActive(false);
+            }
             missionBanner = Ui.Label("MissionBanner", hud.transform, "", 64, Art.Custard);
             Ui.Place(missionBanner.rectTransform, 0.5f, 1, 0, -200, 1100, 90);
             missionBanner.gameObject.SetActive(false);

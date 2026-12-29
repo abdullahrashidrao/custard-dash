@@ -53,6 +53,14 @@ namespace WobbleRun.Rules
         public float whiskHigh = 1f;
         public float whiskLow = -3f;
         public float whiskPeriod = 4f;
+        // Gummy fish: leaps out of the custard and back in, then hides for a moment
+        public float fishRadius = 0.55f;
+        public float fishHigh = 1.9f;      // her centre height at the top of the leap
+        public float fishLow = -3.1f;      // where the leap starts and ends
+        public float fishJump = 1.3f;      // seconds in the air (and the custard)
+        public float fishRest = 1.3f;      // seconds hidden under the bowl between leaps
+        public float fishFrom = 200f;
+        public float fishDuck = 1.4f;      // the robot ducks this far under the surface while the fish leaps
 
         // Course
         public float firstObstacleAt = 30f;
@@ -149,6 +157,14 @@ namespace WobbleRun.Rules
         public float bubbleAir = 1.5f;     // seconds of air given back
         public int pointsBubble = 15;
         public int rushPerBubble = 2;
+
+        // C-U-S-T-A-R-D: letter badges on the safe path. Each one gives the next letter of the word.
+        public float letterFrom = 40f;
+        public int letterEvery = 2;        // obstacles between two letters (each jelly also has one, at the top of its arc)
+        public float letterBefore = 4.5f;  // metres in front of the obstacle's danger edge, on the robot's path
+        public int pointsLetter = 10;
+        public int pointsWord = 200;
+        public int wordCherries = 25;      // spelling the whole word gives this many cherries and starts the Golden Rush
 
         /// <summary>
         /// The longest she can stay in the sky after the jelly: the first arc, then each flap at the ceiling.

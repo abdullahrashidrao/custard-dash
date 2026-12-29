@@ -80,7 +80,7 @@ namespace WobbleRun.Tests
         {
             var t = new TuningData();
             int totalObstacles = 0, rerolls = 0, skips = 0;
-            var byKind = new int[5];
+            var byKind = new int[Obstacle.KindCount];
             for (int seed = 1; seed <= 1000; seed++)
             {
                 var c = new Course(seed * 7919, t);
@@ -89,7 +89,7 @@ namespace WobbleRun.Tests
                 totalObstacles += c.obstacles.Count;
                 rerolls += c.rerolls;
                 skips += c.skips;
-                for (int k = 0; k < 5; k++) byKind[k] += c.failsByKind[k];
+                for (int k = 0; k < Obstacle.KindCount; k++) byKind[k] += c.failsByKind[k];
                 AssertPlayable(c, t, CharacterStats.Get(CharacterId.Chicken));
             }
             float rate = rerolls / (float)Math.Max(1, totalObstacles);

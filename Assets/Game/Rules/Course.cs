@@ -20,11 +20,12 @@ namespace WobbleRun.Rules
         public readonly List<Wave> waves = new List<Wave>(16);
         public readonly List<Jelly> jellies = new List<Jelly>(16);
         public readonly List<AirBubble> bubbles = new List<AirBubble>(256);
+        public readonly List<LetterToken> letters = new List<LetterToken>(128);
 
         // Stats for tests.
         public int rerolls;
         public int skips;
-        public readonly int[] failsByKind = new int[5];
+        public readonly int[] failsByKind = new int[Obstacle.KindCount];
         public readonly int[] failsByReason = new int[6];
         public int waveFails;
         public Robot.Fail lastWaveFail;
@@ -36,6 +37,7 @@ namespace WobbleRun.Rules
         Rng bubbleRng; // the same for air bubbles
         float nextJellyAt;
         int powerCountdown;
+        int letterCountdown;
         float nextWaveAt;
         Robot.State snap;
         float lastRight;
@@ -60,6 +62,7 @@ namespace WobbleRun.Rules
             powerRng = new Rng(seed ^ 0x5EED);
             bubbleRng = new Rng(seed ^ 0xB0BB1E);
             nextJellyAt = t.jellyFirst > 0f ? t.jellyFirst : float.MaxValue;
+            letterCountdown = t.letterEvery;
             powerCountdown = powerRng.Range(t.powerEveryMin, t.powerEveryMax + 1);
             snap = Robot.State.Begin(t, robotCharacter);
             lastRight = 0f;
@@ -91,6 +94,7 @@ namespace WobbleRun.Rules
                 float left = PlaceLeft(kind, extraGap);
                 var o = Obstacle.Make(kind, left, t);
                 if (kind == ObstacleKind.Whisk) o.phase = rng.Range(0f, t.whiskPeriod);
+                if (kind == ObstacleKind.Fish) o.phase = rng.Range(0f, t.fishJump + t.fishRest);
                 if (kind == ObstacleKind.Biscuit && left > 100f && rng.NextFloat() < t.thinBiscuitChance) o.thin = true;
 
                 var s = snap;
@@ -100,6 +104,7 @@ namespace WobbleRun.Rules
                     obstacles.Add(o);
                     PlaceCherries(o);
                     PlacePowerUp(o);
+                    PlaceLetter(o);
                     if (hasLast) PlaceBubble(lastRight, o);
                     snap = s;
                     lastRight = o.Right;
@@ -120,12 +125,19 @@ namespace WobbleRun.Rules
             hasLast = false;
         }
 
+        // Which obstacles can come, in the order they are introduced.
+        static readonly ObstacleKind[] Introduced =
+        {
+            ObstacleKind.Biscuit, ObstacleKind.Strawberry, ObstacleKind.Ladle, ObstacleKind.Raisins,
+            ObstacleKind.Fish, ObstacleKind.Whisk,
+        };
+
         ObstacleKind PickKind(int attempt)
         {
             if (obstacles.Count == 0 && attempt == 0) return ObstacleKind.Biscuit; // the lesson: go under
             float d = lastRight;
-            int n = d < 100f ? 2 : (d < 300f ? 4 : 5);
-            var k = (ObstacleKind)rng.Range(0, n);
+            int n = d < 100f ? 2 : (d < t.fishFrom ? 4 : (d < 300f ? 5 : 6));
+            var k = Introduced[rng.Range(0, n)];
             if (attempt >= 5) k = ObstacleKind.Strawberry; // easiest choice after many tries
             return k;
         }
@@ -142,7 +154,9 @@ namespace WobbleRun.Rules
                 bool lastUnder = lastKind == ObstacleKind.Biscuit || lastKind == ObstacleKind.Ladle;
                 bool thisUnder = kind == ObstacleKind.Biscuit || kind == ObstacleKind.Ladle;
                 if (lastUnder && thisUnder && gap < t.gapBothUnder) gap = t.gapBothUnder;
-                if ((lastKind == ObstacleKind.Whisk || kind == ObstacleKind.Whisk) && gap < t.gapWhisk) gap = t.gapWhisk;
+                bool lastMoves = lastKind == ObstacleKind.Whisk || lastKind == ObstacleKind.Fish;
+                bool thisMoves = kind == ObstacleKind.Whisk || kind == ObstacleKind.Fish;
+                if ((lastMoves || thisMoves) && gap < t.gapWhisk) gap = t.gapWhisk;
             }
             if (Zones.At(d, t) == Zone.Cold) gap /= t.coldGap;
             gap += extraGap;
@@ -213,12 +227,15 @@ namespace WobbleRun.Rules
             // The plain arc, with no flaps.
             sky.Clear();
             arcX.Clear(); arcY.Clear();
-            Fly(jx, 0, arcX, arcY, out _, out _);
+            Fly(jx, 0, arcX, arcY, out float apexX, out float apexY);
+            // A letter at the top of the plain arc: every bounce gets it.
+            letters.Add(new LetterToken { x = apexX, y = apexY });
             float step = t.skyCherryStep;
             float nextX = jx + step;
             for (int j = 0; j < arcX.Count; j++)
             {
                 if (arcX[j] < nextX || arcY[j] < t.topY + 0.5f) continue;
+                if (System.Math.Abs(arcX[j] - apexX) < 1.2f) continue; // room for the letter
                 sky.Add(new Cherry { x = arcX[j], y = arcY[j] });
                 nextX = arcX[j] + step;
             }
@@ -286,6 +303,17 @@ namespace WobbleRun.Rules
             if (gap < t.bubbleMinGap) return;
             if (bubbleRng.NextFloat() >= t.bubbleChance) return;
             bubbles.Add(new AirBubble { x = (prevRight + o.Left) * 0.5f, y = t.bubbleY });
+        }
+
+        /// <summary>Every few obstacles a letter badge, on the robot's path in front of the obstacle.</summary>
+        void PlaceLetter(in Obstacle o)
+        {
+            if (o.Left < t.letterFrom || t.letterEvery <= 0) return;
+            if (--letterCountdown > 0) return;
+            letterCountdown = t.letterEvery;
+            float lx = o.Left - t.hitRadius - t.letterBefore;
+            if (!PathY(lx, out float ly)) return;
+            letters.Add(new LetterToken { x = lx, y = ly });
         }
 
         void PlacePowerUp(in Obstacle o)
@@ -370,7 +398,7 @@ namespace WobbleRun.Rules
                 float entryX = o.Left - r;
                 float tEntry = (entryX - s.x) / speed - t.robotTime;
 
-                if (!planned || o.kind == ObstacleKind.Strawberry || o.kind == ObstacleKind.Whisk)
+                if (!planned || o.kind == ObstacleKind.Strawberry || o.Moves)
                 {
                     // Decide (and for some obstacles keep re-deciding until close) how to pass.
                     if (!planned || tEntry > 0.5f)
@@ -543,6 +571,15 @@ namespace WobbleRun.Rules
                 case ObstacleKind.Strawberry:
                     if (TopReachable(s, p, tEntry)) { plan = Plan.Top; return; }
                     plan = Plan.Deep; deepY = t.strawberryY - t.strawberryRadius - r; return;
+                case ObstacleKind.Fish:
+                {
+                    // Fish: stay on top while it is down or hidden, or duck just under the custard while it leaps.
+                    if (TopReachable(s, p, tEntry) && WhiskClear(s, o, t, speed, r, p.topY)) { plan = Plan.Top; return; }
+                    float duck = p.surfaceY - t.fishDuck;
+                    if (WhiskClear(s, o, t, speed, r, duck) && WhiskClear(s, o, t, speed, r, duck - 0.5f)) { plan = Plan.Deep; deepY = duck; return; }
+                    plan = Plan.Deep; deepY = t.deepY;
+                    return;
+                }
                 default:
                 {
                     // Whisk: try both heights over the time she is next to it.
