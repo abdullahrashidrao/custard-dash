@@ -5,6 +5,7 @@ namespace WobbleRun
     {
         public const string Title = "Custard Dash";
         public const string Play = "PLAY";
+        public static readonly string[] DifficultyNames = { "Easy", "Medium", "Hard" };
         public const string Daily = "Daily Bowl";
         public const string Characters = "Characters";
         public const string Settings = "Settings";

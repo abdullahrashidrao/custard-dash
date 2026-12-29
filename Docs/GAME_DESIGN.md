@@ -8,6 +8,22 @@ All values are starting values. They go in the `Tuning` asset, and we change the
 - The chicken is about 2 m tall. Her hit area is a circle of radius 0.6 m around her centre.
 - Her centre is at y = 0.9 on top and y = -3.2 at the deepest point.
 
+## Levels
+
+A button under PLAY changes the level: **Easy** (green, the start for new players), **Medium** (orange) and **Hard** (purple). Medium is every number in this file as it is. The Daily Bowl is always Medium, so everyone plays the same bowl. The robot checks every course with the level's own numbers, so every level can always be finished.
+
+| | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Speed | 5.5 to 8.5 m/s | 7 to 12 m/s | 8 to 14 m/s |
+| Sink / rise (top to bottom) | 1.6 s / 1.3 s | 1.2 s / 1.5 s | 1.2 s / 1.5 s |
+| Air (cold custard) | 4.5 s (6 s) | 3 s (4.5 s) | 2.6 s (4 s) |
+| Stuck | 0.5 s | 0.7 s | 0.7 s |
+| Spoon per stuck / backs off after | 1.5 m / 3 s | 2.5 m / 5 s | 3 m / 5 s |
+| Space between obstacles | 3.8 s to 3.0 s | 2.4 s to 1.8 s | 2.1 s to 1.6 s |
+| Ladle and raisins / fish / whisk from | 150 / 450 / 650 m | 100 / 200 / 300 m | 60 / 150 / 220 m |
+| Hit areas | a little smaller | as listed | as listed |
+| Flaps, bubbles, gold bar | 4 flaps, 8 in 10 gaps, full at 30 | 3, 6 in 10, 40 | 3, 6 in 10, 50 |
+
 ## Movement
 
 She runs right by herself. Speed is 7 m/s at the start and rises evenly to 12 m/s at 1,000 m.

@@ -86,7 +86,9 @@ namespace WobbleRun
         float adultHold; int adultAnswer; Action adultPass;
         float swipeStartX; bool swiping;
 
-        TuningData R => tuning.rules;
+        TuningData active; // the level's numbers (Medium is the tuning as it is)
+        TuningData R => active ?? tuning.rules;
+        Button levelBtn;
 
         // ---------------- start-up ----------------
 
@@ -138,9 +140,34 @@ namespace WobbleRun
 
         // ---------------- runs ----------------
 
+        void SetLevel(Difficulty d)
+        {
+            active = d == Difficulty.Medium ? null : Difficulties.Apply(tuning.rules, d);
+            world.active = active;
+        }
+
+        static Color LevelColor(int d) => d == 0 ? Art.Hex(0x5DB84A) : (d == 1 ? Art.Hex(0xF29B2E) : Art.Hex(0x9B3FB5));
+
+        void ShowLevel()
+        {
+            int d = Mathf.Clamp(Save.data.difficulty, 0, Difficulties.Count - 1);
+            Ui.SetText(levelBtn, Words.DifficultyNames[d]);
+            levelBtn.GetComponent<Image>().color = LevelColor(d);
+        }
+
+        void NextLevel()
+        {
+            sfx.Play(Snd.Click);
+            Save.data.difficulty = (Save.data.difficulty + 1) % Difficulties.Count;
+            Save.Write();
+            ShowLevel();
+            SetLevel((Difficulty)Save.data.difficulty);
+        }
+
         void NewRun(bool isDaily)
         {
             daily = isDaily;
+            SetLevel(isDaily ? Difficulty.Medium : (Difficulty)Save.data.difficulty); // the Daily Bowl is the same for everyone
             int seed = isDaily ? Save.Today() : (Environment.TickCount & 0x7FFFFFFF);
             var ch = CharacterStats.Get(isDaily ? CharacterId.Chicken : (CharacterId)Save.data.chosen);
             run = new RunSim(seed, R, ch);
@@ -880,6 +907,7 @@ namespace WobbleRun
         void ShowHome()
         {
             state = State.Home;
+            SetLevel((Difficulty)Save.data.difficulty);
             run = new RunSim(previewSeed, R, CharacterStats.Get((CharacterId)Save.data.chosen));
             world.ResetView();
             world.chickenTint = Tint((CharacterId)Save.data.chosen);
@@ -1054,7 +1082,11 @@ namespace WobbleRun
             });
 
             playBtn = Ui.Button("Play", home.transform, Words.Play, Art.Boot, () => { sfx.Play(Snd.Click); NewRun(false); }, 70, Art.Triangle);
-            Ui.Place((RectTransform)playBtn.transform, 0.5f, 0.5f, 380, -40, 380, 300);
+            Ui.Place((RectTransform)playBtn.transform, 0.5f, 0.5f, 380, -10, 380, 260);
+            // Level: tap to change Easy, Medium, Hard.
+            levelBtn = Ui.Button("Level", home.transform, Words.DifficultyNames[0], LevelColor(0), NextLevel, 48);
+            Ui.Place((RectTransform)levelBtn.transform, 0.5f, 0.5f, 380, -205, 340, 96);
+            ShowLevel();
 
             var dailyBtn = Ui.Button("Daily", home.transform, Words.Daily, Art.DarkTeal, () => { sfx.Play(Snd.Click); NewRun(true); }, 40, Art.Cherry);
             Ui.Place((RectTransform)dailyBtn.transform, 0.5f, 0, -540, 40, 240, 220);

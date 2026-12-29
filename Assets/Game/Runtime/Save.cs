@@ -14,6 +14,7 @@ namespace WobbleRun
         public int dailyBest;
         public int unlockedMask = 1; // chicken is free
         public int chosen;
+        public int difficulty; // 0 Easy (the start for new players), 1 Medium, 2 Hard
         public bool music = true;
         public bool sounds = true;
         public bool buzz = true;

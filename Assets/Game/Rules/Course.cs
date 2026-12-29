@@ -136,7 +136,7 @@ namespace WobbleRun.Rules
         {
             if (obstacles.Count == 0 && attempt == 0) return ObstacleKind.Biscuit; // the lesson: go under
             float d = lastRight;
-            int n = d < 100f ? 2 : (d < t.fishFrom ? 4 : (d < 300f ? 5 : 6));
+            int n = d < t.ladleFrom ? 2 : (d < t.fishFrom ? 4 : (d < t.whiskFrom ? 5 : 6));
             var k = Introduced[rng.Range(0, n)];
             if (attempt >= 5) k = ObstacleKind.Strawberry; // easiest choice after many tries
             return k;

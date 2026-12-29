@@ -27,7 +27,8 @@ namespace WobbleRun
         struct Particle { public Vector2 p, v; public float life, max, size; public Color c; public bool gravity; }
 
         Tuning tuning;
-        TuningData T => tuning.rules;
+        public TuningData active; // the numbers of the level being played
+        TuningData T => active ?? tuning.rules;
 
         public SpriteRenderer chicken;
         SpriteRenderer stuckBlock, spoon, spoonShadow;

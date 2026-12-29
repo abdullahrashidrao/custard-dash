@@ -60,6 +60,8 @@ namespace WobbleRun.Rules
         public float fishJump = 1.3f;      // seconds in the air (and the custard)
         public float fishRest = 1.3f;      // seconds hidden under the bowl between leaps
         public float fishFrom = 200f;
+        public float ladleFrom = 100f;     // ladles and raisins come from here
+        public float whiskFrom = 300f;
         public float fishDuck = 1.4f;      // the robot ducks this far under the surface while the fish leaps
 
         // Course

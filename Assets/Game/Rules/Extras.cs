@@ -61,6 +61,50 @@ namespace WobbleRun.Rules
         public static int Length => Letters.Length;
     }
 
+    public enum Difficulty { Easy = 0, Medium = 1, Hard = 2 }
+
+    /// <summary>
+    /// The three levels. Medium is the tuning as it is. Easy is for young children: slower, more air,
+    /// more space, a kinder spoon and the hard obstacles much later. Hard is faster with less room.
+    /// The robot checks every course with the same numbers, so every level can always be finished.
+    /// </summary>
+    public static class Difficulties
+    {
+        public const int Count = 3;
+
+        public static TuningData Apply(TuningData baseT, Difficulty d)
+        {
+            var t = baseT.Clone();
+            switch (d)
+            {
+                case Difficulty.Easy:
+                    t.startSpeed = 5.5f; t.maxSpeed = 8.5f;
+                    t.sinkTime = 1.6f;        // sinks more slowly
+                    t.riseTime = 1.3f;        // swims up faster
+                    t.air = 4.5f; t.coldAir = 6f;
+                    t.stuckTime = 0.5f;
+                    t.spoonStep = 1.5f; t.spoonRecoverDelay = 3f;
+                    t.gapStart = 3.8f; t.gapEnd = 3.0f; // much more room between obstacles
+                    t.hitKindness = 0.15f;    // hit areas a little smaller
+                    t.ladleFrom = 150f; t.fishFrom = 450f; t.whiskFrom = 650f;
+                    t.flapsMax = 4;
+                    t.bubbleChance = 0.8f;
+                    t.rushNeed = 30;
+                    break;
+                case Difficulty.Hard:
+                    t.startSpeed = 8f; t.maxSpeed = 14f;
+                    t.air = 2.6f; t.coldAir = 4f;
+                    t.spoonStep = 3f;
+                    t.gapStart = 2.1f; t.gapEnd = 1.6f;
+                    t.hitKindness = 0.02f;
+                    t.ladleFrom = 60f; t.fishFrom = 150f; t.whiskFrom = 220f;
+                    t.rushNeed = 50;
+                    break;
+            }
+            return t;
+        }
+    }
+
     public enum MissionKind { Distance, Cherries, NearMisses, PowerUps, Bottoms, Score, Combo, Rush, Bounces, Bubbles, Letters }
 
     /// <summary>A goal for one run. Finishing it gives cherries and a new goal. No timers.</summary>
